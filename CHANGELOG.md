@@ -1,0 +1,27 @@
+# CHANGELOG 
+
+## [v1.0.2] (2025-09-24)
+
+### Added
+- Support pybind11 module for seyond-lite-sdk.
+- Support Falcon ring_id parsing.
+
+### Fixed
+- Fix http api url for new http server.
+- Fix Socket source stop exception.
+
+## [v1.0.1] (2025-09-12)
+
+### Added
+- Support latency calculation for pcap files.
+- Support message packet parsing.
+- Support commonly used http commands.
+- Add a timeout mechanism for getting lidar item type.
+
+### Changed
+- Remove RWG nps pin correction.
+
+## [v1.0.0] (2025-08-28)
+
+### Added
+- Initial release.

@@ -1,0 +1,144 @@
+/*
+ *  Copyright (C) 2025 Seyond Inc.
+ *
+ *  License: Apache License
+ *
+ *  $Id$
+ */
+
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <utility>
+#include <functional>
+
+#ifdef ENABLE_TRANSFORM
+// Eigen lib
+#include <Eigen/Dense>
+#endif
+
+#include <seyond/common/common_header.hpp>
+#include <seyond/common/driver_param.hpp>
+#include <seyond/parser/math_tables.hpp>
+
+namespace seyond {
+
+template <typename T_PointCloud>
+class Parser {
+ public:
+  explicit Parser(const ParserParam& const_param);
+  virtual ~Parser() = default;
+  virtual bool isPreferPacketItem(uint32_t item_type) = 0;
+  virtual void decodeInnoDataPacket(const uint8_t* packet, size_t size) = 0;
+  virtual bool isTablePacketItem(uint32_t item_type, size_t size);
+  virtual void initTableItem(const uint8_t* table, size_t size);
+
+  void setHVTableFromFile();
+
+  void getHVTable(std::vector<uint8_t>& table);
+
+  void processInnoDataPacket(const uint8_t* pkt, size_t size);
+
+  void transformPoint(float& x, float& y, float& z);
+
+  void regCallback(const std::function<void()>& cb_publish_frame);
+
+  std::shared_ptr<T_PointCloud> point_cloud_;  // accumulated point cloud currently
+
+ protected:
+  std::function<void()> cb_publish_frame_;
+
+#ifdef ENABLE_TRANSFORM
+  Eigen::Matrix4f trans_;
+#endif
+
+  MathTables math_tables_;
+  ParserParam param_;
+  bool is_transform_ = false;
+  bool is_started_ = false;
+  uint64_t cur_idx_;
+  std::vector<uint8_t> hv_table_pkt_;  // hv table packet data
+};
+
+template <typename T_PointCloud>
+Parser<T_PointCloud>::Parser(const ParserParam& param)
+    : param_(param) {
+#ifdef ENABLE_TRANSFORM
+  Eigen::AngleAxisf current_rotation_x(param_.transform_param.roll, Eigen::Vector3f::UnitX());
+  Eigen::AngleAxisf current_rotation_y(param_.transform_param.pitch, Eigen::Vector3f::UnitY());
+  Eigen::AngleAxisf current_rotation_z(param_.transform_param.yaw, Eigen::Vector3f::UnitZ());
+  Eigen::Translation3f current_translation(param_.transform_param.x, param_.transform_param.y,
+                                           param_.transform_param.z);
+  trans_ = (current_translation * current_rotation_z * current_rotation_y * current_rotation_x).matrix();
+#endif
+}
+
+template <typename T_PointCloud>
+void Parser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) {
+}
+
+template <typename T_PointCloud>
+void Parser<T_PointCloud>::setHVTableFromFile() {
+  if (param_.hv_table_file.empty()) {
+    return;
+  }
+  std::ifstream ifs(param_.hv_table_file, std::ios::binary);
+  if (!ifs.is_open()) {
+    SY_LOG_ERROR("Failed to open hv table file: %s", param_.hv_table_file.c_str());
+    return;
+  }
+  std::string file_content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+  // check CRC?
+  initTableItem(reinterpret_cast<const uint8_t*>(file_content.data()), file_content.size());
+  ifs.close();
+}
+
+template <typename T_PointCloud>
+void Parser<T_PointCloud>::getHVTable(std::vector<uint8_t>& table) {
+  if (hv_table_pkt_.empty()) {
+    return;
+  }
+  table = hv_table_pkt_;
+}
+
+template <typename T_PointCloud>
+bool Parser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t size) {
+  return false;
+}
+
+template <typename T_PointCloud>
+void Parser<T_PointCloud>::regCallback(const std::function<void()>& cb_publish_frame) {
+  cb_publish_frame_ = cb_publish_frame;
+}
+
+template <typename T_PointCloud>
+void Parser<T_PointCloud>::transformPoint(float& x, float& y, float& z) {
+  switch (param_.coordinate_system) {
+    case 0:  // lidar coordinate system
+      break;
+    case 1:  // right-hand coordinate system
+      std::swap(x, z);
+      y = -y;
+      break;
+    default:
+      return;
+  }
+
+#ifdef ENABLE_TRANSFORM
+  Eigen::Vector4f target_ori(x, y, z, 1);
+  Eigen::Vector4f target_rotate = trans_ * target_ori;
+  x = target_rotate(0);
+  y = target_rotate(1);
+  z = target_rotate(2);
+#endif
+}
+
+template <typename T_PointCloud>
+void Parser<T_PointCloud>::processInnoDataPacket(const uint8_t* pkt, size_t size) {
+  decodeInnoDataPacket(pkt, size);
+}
+
+}  // namespace seyond

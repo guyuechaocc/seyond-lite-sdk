@@ -1,0 +1,313 @@
+/*
+ *  Copyright (C) 2025 Seyond Inc.
+ *
+ *  License: Apache License
+ *
+ *  $Id$
+ */
+
+#pragma once
+
+#include <string>
+#include <sstream>
+#include <seyond/log/log.hpp>
+#include <seyond/common/version.hpp>
+
+namespace seyond {
+
+enum SourceType {
+  ONLINE = 1,
+  PCAP_FILE,
+  PCAP_ONLINE,
+  RAW_FILE
+};
+
+inline bool isOnlineSource(SourceType source_type) {
+  return source_type == ONLINE || source_type == PCAP_ONLINE;
+}
+
+inline std::string getDriverVersion() {
+  std::stringstream ss;
+  ss << SEYOND_SDK_VERSION_MAJOR << "." << SEYOND_SDK_VERSION_MINOR << "." << SEYOND_SDK_VERSION_PATCH;
+  return ss.str();
+}
+
+inline std::string sourceTypeToStr(SourceType source_type) {
+  switch (source_type) {
+    case ONLINE:
+      return "ONLINE";
+    case PCAP_FILE:
+      return "PCAP_FILE";
+    case PCAP_ONLINE:
+      return "PCAP_ONLINE";
+    case RAW_FILE:
+      return "RAW_FILE";
+    default:
+      return "UNKNOWN";
+  }
+}
+
+enum LidarType {
+  UNKNOWN = 0,
+  FALCON_K,
+  ROBIN_W_GENERIC,
+  ROBIN_E_LITE,
+  ROBIN_E2,
+  HUMMINGBIRD_D1
+};
+
+enum InnoReflectanceMode {
+  INNO_REFLECTANCE_MODE_NONE = 0,
+  INNO_REFLECTANCE_MODE_INTENSITY = 1,
+  INNO_REFLECTANCE_MODE_REFLECTIVITY = 2,
+  INNO_REFLECTANCE_MODE_MAX = 3,
+};
+
+enum InnoMultipleReturnMode {
+  INNO_MULTIPLE_RETURN_MODE_NONE = 0,
+  INNO_MULTIPLE_RETURN_MODE_SINGLE = 1,
+  INNO_MULTIPLE_RETURN_MODE_2_STRONGEST = 2,
+  // one strongest return and one furthest return
+  INNO_MULTIPLE_RETURN_MODE_2_STRONGEST_FURTHEST = 3,
+  INNO_MULTIPLE_RETURN_MODE_MAX
+};
+
+enum InnoItemType {
+  INNO_ITEM_TYPE_NONE = 0,
+  // Falcon SPHERE POINTCLOUD, InnoBlock
+  INNO_ITEM_TYPE_SPHERE_POINTCLOUD = 1,
+  INNO_ITEM_TYPE_MESSAGE = 2,
+  INNO_ITEM_TYPE_MESSAGE_LOG = 3,
+  // Falcon SPHERE POINTCLOUD, InnoXyzPoint
+  INNO_ITEM_TYPE_XYZ_POINTCLOUD = 4,
+
+  // ROBIN_E SPHERE POINTCLOUD, InnoEnBlock
+  INNO_ROBINE_ITEM_TYPE_SPHERE_POINTCLOUD = 5,
+  // ROBIN_E SPHERE POINTCLOUD, InnoEnXyzPoint
+  INNO_ROBINE_ITEM_TYPE_XYZ_POINTCLOUD = 6,
+
+  // ROBIN_W SPHERE POINTCLOUD, InnoEnBlock
+  INNO_ROBINW_ITEM_TYPE_SPHERE_POINTCLOUD = 7,
+  // ROBIN_W SPHERE POINTCLOUD, InnoEnXyzPoint
+  INNO_ROBINW_ITEM_TYPE_XYZ_POINTCLOUD = 8,
+
+  // Falcon2.1 SPHERE POINTCLOUD, InnoEnBlock
+  INNO_FALCONII_DOT_1_ITEM_TYPE_SPHERE_POINTCLOUD = 9,
+  // Falcon2.1 XYZ POINTCLOUD, InnoEnXyzPoint
+  INNO_FALCONII_DOT_1_ITEM_TYPE_XYZ_POINTCLOUD = 10,
+
+  // FalconIII
+  INNO_FALCONIII_ITEM_TYPE_SPHERE_POINTCLOUD = 11,
+  INNO_FALCONIII_ITEM_TYPE_XYZ_POINTCLOUD = 12,
+
+  // ROBINW COMPACT POINTCLOUD, InnoCoPoint
+  INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD = 13,
+
+  // ROBIN_E lite SPHERE POINTCLOUD
+  INNO_ROBINELITE_ITEM_TYPE_SPHERE_POINTCLOUD = 14,
+  // ROBIN_E lite SPHERE POINTCLOUD, InnoEnXyzPoint
+  INNO_ROBINELITE_ITEM_TYPE_XYZ_POINTCLOUD = 15,
+  // ROBINELITE COMPACT POINTCLOUD, InnoCoPoint
+  INNO_ROBINELITE_ITEM_TYPE_COMPACT_POINTCLOUD = 16,
+
+  // ROBIN_E2 SPHERE POINTCLOUD
+  INNO_ROBINE2_ITEM_TYPE_SPHERE_POINTCLOUD = 17,
+  // ROBIN_E2 SPHERE POINTCLOUD, InnoEnXyzPoint
+  INNO_ROBINE2_ITEM_TYPE_XYZ_POINTCLOUD = 18,
+  // ROBINE2 COMPACT POINTCLOUD, InnoCoPoint
+  INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD = 19,
+
+  // HUMMINGBIRD SPHERE POINTCLOUD
+  INNO_HB_ITEM_TYPE_SPHERE_POINTCLOUD = 20,
+  // HUMMINGBIRD SPHERE POINTCLOUD, InnoEnXyzPoint
+  INNO_HB_ITEM_TYPE_XYZ_POINTCLOUD = 21,
+  // HUMMINGBIRD COMPACT POINTCLOUD, InnoCoPoint
+  INNO_HB_ITEM_TYPE_COMPACT_POINTCLOUD = 22,
+
+  // ROBINW AngleHV TABLE
+  INNO_ROBINW_ITEM_TYPE_ANGLEHV_TABLE = 100,
+  // ROBINELITE AngleHV TABLE
+  INNO_ROBINE_LITE_TYPE_ANGLEHV_TABLE = 101,
+  // RingId Table
+  INNO_FALCON_RING_ID_TABLE = 102,
+  // HUMMINGBIRD AngleHV TABLE
+  INNO_HB_ITEM_TYPE_ANGLEHV_TABLE = 103,
+  // ROBIN_E2 AngleHV TABLE
+  INNO_ROBINE2_TYPE_ANGLEHV_TABLE = 104,
+  INNO_ITEM_TYPE_MAX = 105,
+};
+
+// Remote Lidar Message Level
+enum InnoMessageLevel {
+  INNO_MESSAGE_LEVEL_FATAL = 0,
+  INNO_MESSAGE_LEVEL_CRITICAL = 1,
+  INNO_MESSAGE_LEVEL_ERROR = 2,
+  INNO_MESSAGE_LEVEL_TEMP = 3,
+  INNO_MESSAGE_LEVEL_WARNING = 4,
+  INNO_MESSAGE_LEVEL_DEBUG = 5,
+  INNO_MESSAGE_LEVEL_INFO = 6,
+  INNO_MESSAGE_LEVEL_TRACE = 7,
+  INNO_MESSAGE_LEVEL_DETAIL = 8,
+  INNO_MESSAGE_LEVEL_MAX = 9,
+};
+
+enum InnoMessageCode {
+  INNO_MESSAGE_CODE_NONE = 0,
+  INNO_MESSAGE_CODE_LIB_VERSION_MISMATCH,    // not used now
+  INNO_MESSAGE_CODE_READ_TIMEOUT,
+  INNO_MESSAGE_CODE_CANNOT_READ,             // not used now
+  INNO_MESSAGE_CODE_BAD_CONFIG_YAML,
+  INNO_MESSAGE_CODE_OVERHEAT_PROTECTION,
+  INNO_MESSAGE_CODE_TO_NON_WORKING_MODE,
+  INNO_MESSAGE_CODE_READ_FILE_END,           // not used now
+  INNO_MESSAGE_CODE_RAW_RECORDING_FINISHED,  // not used now
+  INNO_MESSAGE_CODE_NEW_START,
+  INNO_MESSAGE_CODE_ROI_CHANGED,
+  INNO_MESSAGE_CODE_GALVO_MIRROR_CHECK_RESULT = 10001,
+  INNO_MESSAGE_CODE_MAX_DISTANCE_CHECK_RESULT = 10002,
+};
+
+inline bool isTableItem(uint32_t item_type) {
+  return item_type == INNO_ROBINW_ITEM_TYPE_ANGLEHV_TABLE ||
+         item_type == INNO_ROBINE_LITE_TYPE_ANGLEHV_TABLE ||
+         item_type == INNO_FALCON_RING_ID_TABLE ||
+         item_type == INNO_ROBINE2_TYPE_ANGLEHV_TABLE ||
+         item_type == INNO_HB_ITEM_TYPE_ANGLEHV_TABLE;
+}
+
+inline bool isMessageItem(uint32_t item_type) {
+  return item_type == INNO_ITEM_TYPE_MESSAGE ||
+         item_type == INNO_ITEM_TYPE_MESSAGE_LOG;
+}
+
+inline bool isCompactLidar(LidarType lidar_type) {
+  return lidar_type == ROBIN_W_GENERIC ||
+         lidar_type == ROBIN_E_LITE ||
+         lidar_type == ROBIN_E2 ||
+         lidar_type == HUMMINGBIRD_D1;
+}
+
+inline LidarType itemToLidarType(uint32_t item_type) {
+  if (item_type == INNO_ITEM_TYPE_SPHERE_POINTCLOUD) {
+    return FALCON_K;
+  } else if (item_type == INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD) {
+    return ROBIN_W_GENERIC;
+  } else if (item_type == INNO_ROBINELITE_ITEM_TYPE_COMPACT_POINTCLOUD) {
+    return ROBIN_E_LITE;
+  } else if (item_type == INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD) {
+    return ROBIN_E2;
+  } else if (item_type == INNO_HB_ITEM_TYPE_COMPACT_POINTCLOUD) {
+    return HUMMINGBIRD_D1;
+  }
+
+  return UNKNOWN;
+}
+
+inline std::string lidarTypeToStr(LidarType lidar_type) {
+  switch (lidar_type) {
+    case FALCON_K:
+      return "Falcon_K";
+    case ROBIN_W_GENERIC:
+      return "Robin_W";
+    case ROBIN_E_LITE:
+      return "Robin_E1X";
+    case ROBIN_E2:
+      return "Robin_E2";
+    case HUMMINGBIRD_D1:
+      return "Hummingbird_D1";
+    default:
+      return "UNKNOWN";
+  }
+}
+
+struct TransformParam {
+  float x = 0.0f;
+  float y = 0.0f;
+  float z = 0.0f;
+  float roll = 0.0f;
+  float pitch = 0.0f;
+  float yaw = 0.0f;
+
+  void print() const {
+    SY_LOG_INFO("x: %f", x);
+    SY_LOG_INFO("y: %f", y);
+    SY_LOG_INFO("z: %f", z);
+    SY_LOG_INFO("roll: %f", roll);
+    SY_LOG_INFO("pitch: %f", pitch);
+    SY_LOG_INFO("yaw: %f", yaw);
+  }
+};
+
+struct SourceParam {
+  std::string source_ip;
+  uint16_t source_port;
+  uint16_t udp_port = 0;
+  uint16_t status_port = 0;
+  uint16_t message_port = 0;
+  std::string multicast_ip;
+  std::string host_ip;
+  std::string pcap_file;
+  std::string raw_file;
+  bool file_loop = true;
+  bool speed_control = true;
+
+  void print() const {
+    SY_LOG_INFO("source_ip: %s", source_ip.c_str());
+    SY_LOG_INFO("source_port: %u", source_port);
+    SY_LOG_INFO("udp_port: %u", udp_port);
+    SY_LOG_INFO("status_port: %u", status_port);
+    SY_LOG_INFO("message_port: %u", message_port);
+    SY_LOG_INFO("multicast_ip: %s", multicast_ip.c_str());
+    SY_LOG_INFO("host_ip: %s", host_ip.c_str());
+    SY_LOG_INFO("pcap_file: %s", pcap_file.c_str());
+    SY_LOG_INFO("raw_file: %s", raw_file.c_str());
+    SY_LOG_INFO("file_loop: %s", file_loop ? "true" : "false");
+    SY_LOG_INFO("speed_control: %s", speed_control ? "true" : "false");
+  }
+};
+
+struct ParserParam {
+  std::string hv_table_file;
+  int32_t coordinate_system = 1;
+  TransformParam transform_param;
+
+  void print() const {
+    SY_LOG_INFO("hv_table_file: %s", hv_table_file.c_str());
+    SY_LOG_INFO("coordinate_system: %d", coordinate_system);
+    transform_param.print();
+  }
+};
+
+struct DriverParam {
+  SourceType source_type;
+  LidarType lidar_type;
+  SourceParam source_param;
+  ParserParam parser_param;
+  bool enable_message_callback = false;
+
+  void print() const {
+    SY_LOG_INFO("------------------------------------------------------");
+    SY_LOG_INFO("           Lidar Driver Version: v%s", getDriverVersion().c_str());
+    SY_LOG_INFO("------------------------------------------------------");
+    SY_LOG_INFO("             Seyond Driver Parameters ");
+    SY_LOG_INFO("source_type: %s", sourceTypeToStr(source_type).c_str());
+    SY_LOG_INFO("lidar_type: %s", lidarTypeToStr(lidar_type).c_str());
+    source_param.print();
+    parser_param.print();
+    SY_LOG_INFO("------------------------------------------------------");
+  }
+};
+
+struct LidarVersion {
+  int32_t firmware_sequence;
+  std::string software_version;  // pcs build tag
+  std::string firmware_version;  // firmware build tag
+
+  void print() const {
+    SY_LOG_INFO("firmware_sequence: %d", firmware_sequence);
+    SY_LOG_INFO("software_version: %s", software_version.c_str());
+    SY_LOG_INFO("firmware_version: %s", firmware_version.c_str());
+  }
+};
+
+}  // namespace seyond
