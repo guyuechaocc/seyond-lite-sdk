@@ -1,5 +1,14 @@
 # CHANGELOG 
 
+## [v1.0.3] (2025-10-22)
+
+### Added
+- Support RobinE2 lidar nps correction.
+
+### Fixed
+- Fix Vlan tag parsing issue.
+- Fix getStatusInfo access issue.
+
 ## [v1.0.2] (2025-09-24)
 
 ### Added

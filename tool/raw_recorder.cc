@@ -45,7 +45,7 @@ void record_raw(const uint8_t* buf, size_t size) {
 
   if (idx != expected_idx) {
     frame_count++;
-    SY_LOG_INFO("Received packet with idx: %lu", idx);
+    SY_LOG_INFO("Received Frame: %lu", expected_idx);
     if (frame_number > 0 && frame_count >= frame_number) {
       SY_LOG_INFO("Reached the specified frame number(%u), stopping recording", frame_number);
       raw_file.close();

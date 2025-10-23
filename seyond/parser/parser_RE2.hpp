@@ -116,6 +116,7 @@ class RE2Parser : public Parser<T_PointCloud> {
 
   InnoBlockAngles hv_table_[kPolygonMaxFacets][kPolygonTableSize][RE2MaxSetNumber][kMaxReceiverInSet];
   InnoBlockAngles angles[RE2ChannelNumber];
+  int8_t nps_adjustment_[kHTableSize][kXYZSize];
 };
 
 template <typename T_PointCloud>
@@ -222,6 +223,35 @@ void RE2Parser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
         }
 
         // nps adjustment
+        if (pt.radius > 0) {
+          int8_t(*robin_nps_adjustment)[kXYZSize];
+          robin_nps_adjustment = nps_adjustment_;
+
+          int h_angle = angles[ch].h_angle + (kHRobinTableEffeHalfSize << kTableShift);
+          int h_index = h_angle >> kTableShift;
+
+          h_index = h_index & (kHTableSize - 1);
+          if (h_index > kHTableSize - 2) {
+            h_index = kHTableSize - 2;
+          }
+
+          int h_offset = h_angle & kTableMask;
+          int h_offset2 = kTableStep - h_offset;
+
+          double adj[3];
+          for (int k = 0; k < 3; k++) {
+            int u = robin_nps_adjustment[h_index][k];
+            int v = robin_nps_adjustment[h_index + 1][k];
+            int t = u * h_offset2 + v * h_offset + kTableHalfStep;
+            int w = t >> kTableShift;
+            adj[k] = w * 0.001;  // kAdjustmentUnitInMeterRobin_;
+          }
+
+          x += adj[0];
+          y += adj[1];
+          z += adj[2];
+        }
+
 
         this->transformPoint(x, y, z);
         typename T_PointCloud::PointT point;
@@ -317,7 +347,15 @@ void RE2Parser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) {
 
 template <typename T_PointCloud>
 void RE2Parser<T_PointCloud>::initCorrections() {
-  // nothing to do
+  memset(nps_adjustment_, 0, sizeof(nps_adjustment_));
+  for (uint32_t h = 0; h < kHRobinTableEffeHalfSize * 2 + 1; h++) {
+    for (uint32_t xyz = 0; xyz < kXYZSize; xyz++) {
+      double k = robinE2_kInnoPs2Nps[xyz][h];
+      double u = k;  // * 0.001 / kAdjustmentUnitInMeterRobin_;
+      double q = std::floor(u + 0.5);
+      nps_adjustment_[h][xyz] = static_cast<int8_t>(q);
+    }
+  }
 }
 
 }  // namespace seyond

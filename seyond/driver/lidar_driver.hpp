@@ -42,6 +42,8 @@ class LidarDriver {
   void regPacketCallback(std::function<void(const uint8_t* pkt, size_t size)> pkt_cb);
   bool recordHVTable(std::vector<uint8_t>& file_content);
 
+  void getStatusInfo(InnoStatusPacket& status_packet);
+
   bool getParamsFromServer(DriverParam& param);
 
   bool init(DriverParam& param);
@@ -62,7 +64,6 @@ class LidarDriver {
   void internalProcessPacket(std::shared_ptr<Buffer> pkt);
 
   void updateStatusInfo(std::shared_ptr<Buffer> pkt);
-  void getStatusInfo(InnoStatusPacket& status_packet);
 
   void processMessagePacket(std::shared_ptr<Buffer> pkt);
 

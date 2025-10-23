@@ -21,6 +21,18 @@
 namespace seyond {
 
 #pragma pack(push, 1)
+
+struct Etherheader {
+  uint8_t dest[6];
+  uint8_t src[6];
+  uint16_t ether_type;
+};
+
+struct VlanTag {
+  uint16_t vlan_tpid; /* ETH_P_8021Q */
+  uint16_t vlan_tci;  /* VLAN TCI */
+};
+
 struct iphdr {
   uint8_t ihl : 4, version : 4;
   uint8_t tos;
@@ -50,7 +62,6 @@ struct PcapBuffer {
   char buf[65536] = {0};
 };
 
-static const uint32_t ETHERNET_HEADER_SIZE = 14;
 static const uint32_t PCAP_CACHE_LENGTH = 64;
 
 class PcapSource : public Source {
@@ -92,8 +103,12 @@ bool PcapSource::init() {
     return true;
   }
 
-  // use dst port can only filter out no fragments data
-  pcap_filter_str_ = "udp and src host " + source_param_.source_ip;
+  // compatible with vlan or no vlan
+  pcap_filter_str_ = "";
+  // pcap_filter_str_ = "udp and src host " + source_param_.source_ip;
+  // if (source_param_.use_vlan) {
+  //   pcap_filter_str_ = "vlan && " + pcap_filter_str_;
+  // }
 
   char errbuf[PCAP_ERRBUF_SIZE];
   pcap_ = pcap_open_offline(source_param_.pcap_file.c_str(), errbuf);
@@ -196,8 +211,29 @@ void PcapSource::splitRawFile(bool check_type) {
     if (pcap_offline_filter(&filter_, pcap_header, pcap_data) == 0) {
       continue;
     }
+    const iphdr *ip_header = nullptr;
 
-    const iphdr *ip_header = reinterpret_cast<const iphdr*>(pcap_data + ETHERNET_HEADER_SIZE);  // Ethernet header size
+    const struct Etherheader *ether_net = reinterpret_cast<const struct Etherheader *>(pcap_data);
+    if (ntohs(ether_net->ether_type) == 0x8100) {
+      const VlanTag *vlan = reinterpret_cast<const VlanTag *>(pcap_data + sizeof(Etherheader));
+      if (ntohs(vlan->vlan_tci) == 0x0800) {
+        ip_header = reinterpret_cast<const iphdr *>(pcap_data + sizeof(Etherheader) + sizeof(VlanTag));
+      } else {
+        // only parse once vlan tag, could be extended to parse multiple vlan tags (such as QinQ)
+        continue;
+      }
+    } else {
+      ip_header = reinterpret_cast<const iphdr*>(pcap_data + sizeof(Etherheader));
+    }
+
+    struct in_addr addr;
+    addr.s_addr = ip_header->saddr;
+
+    if (ip_header->protocol != IPPROTO_UDP ||
+        inet_ntoa(addr) != source_param_.source_ip) {
+      continue;
+    }
+
     uint16_t total_length = ntohs(ip_header->tot_len);
     uint16_t fragment_offset = ntohs(ip_header->frag_off);
     uint16_t offset = (fragment_offset & 0x1FFF) << 3;
@@ -210,7 +246,7 @@ void PcapSource::splitRawFile(bool check_type) {
     if (offset == 0) {
       // Port filter out here
       // const UdpHeader* udp_header =
-      //     reinterpret_cast<const UdpHeader*>(pcap_data + ETHERNET_HEADER_SIZE + ip_header_length);
+      //     reinterpret_cast<const UdpHeader*>(reinterpret_cast<const char *>(ip_header) + ip_header_length);
       // uint16_t dest_port = ntohs(udp_header->dst_port);
       // if (dest_port != source_param_.udp_port) {
       //   // dst port filter out here
@@ -223,7 +259,7 @@ void PcapSource::splitRawFile(bool check_type) {
     if ((!more_fragments && offset == 0) || dont_fragment) {
       uint16_t header_len = ip_header_length + sizeof(UdpHeader);
       uint16_t payload_len = total_length - header_len;
-      std::memcpy(pkt->buf(), pcap_data + ETHERNET_HEADER_SIZE + header_len, payload_len);
+      std::memcpy(pkt->buf(), reinterpret_cast<const char *>(ip_header) + header_len, payload_len);
       InnoCommonHeader *header = reinterpret_cast<InnoCommonHeader*>(pkt->buf());
       pkt->setData(header->size);
       pcap_ts = pcap_header->ts;
@@ -262,7 +298,7 @@ void PcapSource::splitRawFile(bool check_type) {
         continue;
       }
 
-      std::memcpy(pkt_buf->buf + pkt_buf->len, pcap_data + ETHERNET_HEADER_SIZE + header_len, payload_len);
+      std::memcpy(pkt_buf->buf + pkt_buf->len, reinterpret_cast<const char *>(ip_header) + header_len, payload_len);
       pkt_buf->len += payload_len;
       pkt_buf->offset += total_length - ip_header_length;
 
@@ -280,7 +316,7 @@ void PcapSource::splitRawFile(bool check_type) {
     is_status_pkt = false;
     if (header->version.magic_number != kInnoMagicNumberDataPacket &&
         header->version.magic_number != kInnoMagicNumberStatusPacket) {
-      SY_LOG_INFO("Magic number error: %u", header->version.magic_number);
+      SY_LOG_INFO("Magic number error: 0x%x", header->version.magic_number);
     } else if (header->size != pkt->dataSize()) {
       SY_LOG_ERROR("Size mismatch: %zu, expected %u", pkt->dataSize(), header->size);
 #ifdef ENABLE_CRC_CHECK

@@ -5,7 +5,12 @@ def print_point_cloud_info(cloud: seyond_driver.LidarPointCloud):
     print(f"========= Point Cloud Info =========")
     print(f"Index: {cloud.index}")
     print(f"Timestamp: {cloud.timestamp:.6f} (s)")
-    print(f"Points Num: {cloud.points_num}\n")
+    print(f"Points Num: {cloud.points_num}")
+    print(f"First 3 Points:")
+    for i in range(min(3, cloud.points_num)):
+        point = cloud.points[i]
+        print(f"  Point {i}: x: {point.x:.3f}, y: {point.y:.3f}, z: {point.z:.3f}, intensity: {point.intensity}, timestamp: {point.timestamp:.6f}")
+    print(f"====================================\n")
 
 def packet_copyback_thread(driver: seyond_driver.LidarDriver):
     try:
@@ -40,7 +45,7 @@ def main():
     # packet_thread = threading.Thread(target=packet_copyback_thread, args=(driver,))
     # packet_thread.daemon = True
     # packet_thread.start()
-    
+
     # (4) Start the driver
     driver.start()
 

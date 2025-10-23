@@ -316,7 +316,7 @@ void PcapSource::splitRawFile(bool check_type) {
     if (offset == 0) {
       // Port filter out here
       // const UdpHeader* udp_header =
-      //     reinterpret_cast<const UdpHeader*>(packet + sizeof(Etherheader) + ip_header_length);
+      //     reinterpret_cast<const UdpHeader*>(reinterpret_cast<const char *>(ip_header) + ip_header_length);
       // uint16_t dest_port = ntohs(udp_header->dst_port);
       // if (dest_port != source_param_.udp_port) {
       //   // dst port filter out here
@@ -329,7 +329,7 @@ void PcapSource::splitRawFile(bool check_type) {
     if ((!more_fragments && offset == 0) || dont_fragment) {
       uint16_t header_len = ip_header_length + sizeof(UdpHeader);
       uint16_t payload_len = total_length - header_len;
-      std::memcpy(pkt->buf(), packet + sizeof(Etherheader) + header_len, payload_len);
+      std::memcpy(pkt->buf(), reinterpret_cast<const char *>(ip_header) + header_len, payload_len);
       InnoCommonHeader *header = reinterpret_cast<InnoCommonHeader*>(pkt->buf());
       pkt->setData(header->size);
       pcap_time_us = static_cast<double>(pcap_header.ts & 0xFFFFFFFF) * 1e6 + static_cast<double>(pcap_header.ts >> 32);
@@ -368,7 +368,7 @@ void PcapSource::splitRawFile(bool check_type) {
         continue;
       }
 
-      std::memcpy(pkt_buf->buf + pkt_buf->len, packet + sizeof(Etherheader) + header_len, payload_len);
+      std::memcpy(pkt_buf->buf + pkt_buf->len, reinterpret_cast<const char *>(ip_header) + header_len, payload_len);
       pkt_buf->len += payload_len;
       pkt_buf->offset += total_length - ip_header_length;
 
@@ -387,7 +387,7 @@ void PcapSource::splitRawFile(bool check_type) {
     is_status_pkt = false;
     if (header->version.magic_number != kInnoMagicNumberDataPacket &&
         header->version.magic_number != kInnoMagicNumberStatusPacket) {
-      SY_LOG_INFO("Magic number error: %u", header->version.magic_number);
+      SY_LOG_INFO("Magic number error: 0x%x", header->version.magic_number);
     } else if (header->size != pkt->dataSize()) {
       SY_LOG_ERROR("Size mismatch: %zu, expected %u", pkt->dataSize(), header->size);
 #ifdef ENABLE_CRC_CHECK

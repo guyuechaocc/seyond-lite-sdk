@@ -71,6 +71,9 @@ bool PcapOnlineSource::init() {
 
   // use dst port can only filter out no fragments data
   pcap_filter_str_ = "udp and src host " + source_param_.source_ip;
+  if (source_param_.use_vlan) {
+    pcap_filter_str_ = "vlan && " + pcap_filter_str_;
+  }
 
   if (!findDevice()) {
     return false;
@@ -216,7 +219,21 @@ void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header, const 
   std::shared_ptr<Buffer> pkt = cb_get_pkt_(kMaxReadSize);
   bool is_prefer = false;
 
-  const iphdr* ip_header = reinterpret_cast<const iphdr*>(pcap_data + ETHERNET_HEADER_SIZE);  // Ethernet header size
+  const iphdr *ip_header = nullptr;
+  const struct Etherheader *ether_net = reinterpret_cast<const struct Etherheader *>(pcap_data);
+
+  if (ntohs(ether_net->ether_type) == 0x8100) {
+    const VlanTag* vlan = reinterpret_cast<const VlanTag*>(pcap_data + sizeof(Etherheader));
+    if (ntohs(vlan->vlan_tci) == 0x0800) {
+      ip_header = reinterpret_cast<const iphdr*>(pcap_data + sizeof(Etherheader) + sizeof(VlanTag));
+    } else {
+      // only parse once vlan tag, could be extended to parse multiple vlan tags (such as QinQ)
+      return;
+    }
+  } else {
+    ip_header = reinterpret_cast<const iphdr*>(pcap_data + sizeof(Etherheader));
+  }
+
   uint16_t total_length = ntohs(ip_header->tot_len);
   uint16_t fragment_offset = ntohs(ip_header->frag_off);
   uint16_t offset = (fragment_offset & 0x1FFF) << 3;
@@ -229,7 +246,7 @@ void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header, const 
   if (offset == 0) {
     // Port filter out here
     // const UdpHeader* udp_header =
-    //     reinterpret_cast<const UdpHeader*>(pcap_data + ETHERNET_HEADER_SIZE + ip_header_length);
+    //     reinterpret_cast<const UdpHeader*>(reinterpret_cast<const char *>(ip_header) + ip_header_length);
     // uint16_t dest_port = ntohs(udp_header->dst_port);
     // if (dest_port != source_param_.udp_port) {
     //   // dst port filter out here
@@ -241,7 +258,7 @@ void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header, const 
   if ((!more_fragments && offset == 0) || dont_fragment) {
     uint16_t header_len = ip_header_length + sizeof(UdpHeader);
     uint16_t payload_len = total_length - header_len;
-    std::memcpy(pkt->buf(), pcap_data + ETHERNET_HEADER_SIZE + header_len, payload_len);
+    std::memcpy(pkt->buf(), reinterpret_cast<const char *>(ip_header) + header_len, payload_len);
     InnoCommonHeader* header = reinterpret_cast<InnoCommonHeader*>(pkt->buf());
     pkt->setData(header->size);
   } else {
@@ -279,7 +296,7 @@ void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header, const 
       return;
     }
 
-    std::memcpy(pkt_buf->buf + pkt_buf->len, pcap_data + ETHERNET_HEADER_SIZE + header_len, payload_len);
+    std::memcpy(pkt_buf->buf + pkt_buf->len, reinterpret_cast<const char *>(ip_header) + header_len, payload_len);
     pkt_buf->len += payload_len;
     pkt_buf->offset += total_length - ip_header_length;
 

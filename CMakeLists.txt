@@ -42,7 +42,7 @@ endif()
 
 if(ENABLE_PCAP_SOURCE)
   add_compile_options(-DENABLE_PCAP_SOURCE)
-  list(APPEND EXTERNAL_LIBS pcap)
+  list(APPEND EXTERNAL_LIBS libpcap.a)
 endif()
 
 if(ENABLE_TRANSFORM)

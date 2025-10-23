@@ -41,6 +41,12 @@ std::atomic<uint16_t> last_sub_seq(0);
 std::chrono::system_clock::time_point hz_start_time;
 std::chrono::system_clock::time_point hz_end_time;
 
+// frame scan time
+double last_packet_time = 0.0;
+double last_frame_time = 0.0;
+double total_scan_time = 0.0;
+uint32_t scan_frame_number = 0;
+
 // packet loss rate
 int32_t cur_start_sub_seq = -1;
 uint64_t received_packets_count = 0;
@@ -113,6 +119,16 @@ void print_status(uint16_t sub_seq) {
   SY_LOG_INFO("Frame HZ: %.3f", hz);
   hz_start_time = hz_end_time;
 
+  // AVG Frame Scan Time
+  double avg_scan_time = 0.0;
+  if (scan_frame_number == 0) {
+    scan_frame_number = 1;  // Avoid division by zero
+  }
+  avg_scan_time = total_scan_time / static_cast<double>(scan_frame_number);
+  SY_LOG_INFO("AVG Frame Scan Time: %.3f ms", avg_scan_time);
+  total_scan_time = 0.0;
+  scan_frame_number = 0;
+
   // Packet Loss Rate
   if (sub_seq < cur_start_sub_seq || cur_start_sub_seq == 0) {
     if (cur_start_sub_seq == 0) {
@@ -181,6 +197,8 @@ void quality_monitor(const uint8_t* buf, size_t size) {
         total_expected_packets_count = 0;
         expected_idx = 0;
         frame_number = 0;
+        scan_frame_number = 0;
+        total_scan_time = 0.0;
         window_points_num = 0;
         pointcloud_frame_number = 0;
         packet_count = 0;
@@ -212,11 +230,19 @@ void quality_monitor(const uint8_t* buf, size_t size) {
     expected_idx = idx;
     frame_number++;
     hz_end_time = std::chrono::system_clock::now();
+    if (frame_number == 1) {
+      // nothing to do
+    } else {
+      total_scan_time += (last_packet_time - last_frame_time);
+      scan_frame_number++;
+    }
+    last_frame_time = header->common.ts_start_us / 1e3;
   }
 
 
   auto current_time = std::chrono::system_clock::now();
   double timestamp = header->common.ts_start_us / 1e3;  // Convert microseconds to milliseconds
+  last_packet_time = timestamp;
   double latency = 0.0;
   if (param.source_type == seyond::SourceType::PCAP_FILE) {
     // Use topic field to record latency in microseconds
@@ -310,6 +336,10 @@ int main(int argc, char **argv) {
     if (tmp_bins > 0) {
       bins = tmp_bins;
     }
+  }
+
+  if (cmd_parser.hasOption("--use-vlan", "-v")) {
+    param.source_param.use_vlan = true;
   }
 
   param.source_param.file_loop = false;

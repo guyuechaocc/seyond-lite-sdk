@@ -250,6 +250,7 @@ struct SourceParam {
   std::string raw_file;
   bool file_loop = true;
   bool speed_control = true;
+  bool use_vlan = false;
 
   void print() const {
     SY_LOG_INFO("source_ip: %s", source_ip.c_str());
