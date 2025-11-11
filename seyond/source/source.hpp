@@ -46,20 +46,20 @@ class Source {
   bool start_flag_;
 };
 
-Source::Source(const SourceParam& param)
+inline Source::Source(const SourceParam& param)
     : source_param_(param),
       to_exit_recv_(false),
       init_flag_(false),
       start_flag_(false) {
 }
 
-void Source::regCallback(const std::function<std::shared_ptr<Buffer>(size_t)>& cb_get_pkt,
+inline void Source::regCallback(const std::function<std::shared_ptr<Buffer>(size_t)>& cb_get_pkt,
                           const std::function<void(std::shared_ptr<Buffer>, bool)>& cb_put_pkt) {
   cb_get_pkt_ = cb_get_pkt;
   cb_put_pkt_ = cb_put_pkt;
 }
 
-void Source::stop() {
+inline void Source::stop() {
   if (start_flag_) {
     to_exit_recv_ = true;
 
@@ -71,7 +71,7 @@ void Source::stop() {
   }
 }
 
-void Source::pushPacket(std::shared_ptr<Buffer> pkt, bool prefer) {
+inline void Source::pushPacket(std::shared_ptr<Buffer> pkt, bool prefer) {
   cb_put_pkt_(pkt, prefer);
 }
 

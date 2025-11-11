@@ -86,10 +86,10 @@ class PcapSource : public Source {
   PcapBuffer cache_[PCAP_CACHE_LENGTH];
 };
 
-PcapSource::PcapSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
+inline PcapSource::PcapSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
 }
 
-PcapSource::~PcapSource() {
+inline PcapSource::~PcapSource() {
   stop();
 
   if (pcap_ != nullptr) {
@@ -98,7 +98,7 @@ PcapSource::~PcapSource() {
   }
 }
 
-bool PcapSource::init() {
+inline bool PcapSource::init() {
   if (init_flag_) {
     return true;
   }
@@ -128,7 +128,7 @@ bool PcapSource::init() {
   return true;
 }
 
-bool PcapSource::start() {
+inline bool PcapSource::start() {
   if (start_flag_) {
     return true;
   }
@@ -144,7 +144,7 @@ bool PcapSource::start() {
   return true;
 }
 
-void PcapSource::getItemType(uint32_t& item_type) {
+inline void PcapSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
   if (start_flag_) {
     SY_LOG_ERROR("Pcap source is running, please stop it before getting item type");
@@ -166,7 +166,7 @@ void PcapSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-void PcapSource::splitRawFile(bool check_type) {
+inline void PcapSource::splitRawFile(bool check_type) {
   size_t kMaxReadSize = 65536;
   while (!to_exit_recv_) {
     struct pcap_pkthdr* pcap_header;

@@ -19,7 +19,7 @@
 #include <seyond/parser/parser_FK.hpp>
 #include <seyond/parser/parser_RWG.hpp>
 #include <seyond/parser/parser_RELT.hpp>
-#include <seyond/parser/parser_RE2.hpp>
+#include <seyond/parser/parser_RE2X.hpp>
 #include <seyond/parser/parser_HB.hpp>
 
 namespace seyond {
@@ -39,8 +39,8 @@ class ParserFactory {
       case ROBIN_E_LITE:
         source_ptr = std::make_shared<RELTParser<T_PointCloud>>(param);
         break;
-      case ROBIN_E2:
-        source_ptr = std::make_shared<RE2Parser<T_PointCloud>>(param);
+      case ROBIN_E2X:
+        source_ptr = std::make_shared<RE2XParser<T_PointCloud>>(param);
         break;
       case HUMMINGBIRD_D1:
         source_ptr = std::make_shared<HBParser<T_PointCloud>>(param);

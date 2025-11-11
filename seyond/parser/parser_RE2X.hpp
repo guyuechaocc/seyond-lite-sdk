@@ -101,10 +101,10 @@ static const int32_t RE2FovTopRightAngle = static_cast<int32_t>(60.0 * kInnoAngl
 
 
 template <typename T_PointCloud>
-class RE2Parser : public Parser<T_PointCloud> {
+class RE2XParser : public Parser<T_PointCloud> {
  public:
-  explicit RE2Parser(const ParserParam& param);
-  ~RE2Parser() = default;
+  explicit RE2XParser(const ParserParam& param);
+  ~RE2XParser() = default;
   bool isPreferPacketItem(uint32_t item_type) override;
   void decodeInnoDataPacket(const uint8_t* packet, size_t size) override;
   bool isTablePacketItem(uint32_t item_type, size_t size) override;
@@ -120,24 +120,24 @@ class RE2Parser : public Parser<T_PointCloud> {
 };
 
 template <typename T_PointCloud>
-RE2Parser<T_PointCloud>::RE2Parser(const ParserParam& param)
+RE2XParser<T_PointCloud>::RE2XParser(const ParserParam& param)
     : Parser<T_PointCloud>(param) {
   initCorrections();
   this->setHVTableFromFile();
 }
 
 template <typename T_PointCloud>
-bool RE2Parser<T_PointCloud>::isPreferPacketItem(uint32_t item_type) {
-  return item_type == INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD;
+bool RE2XParser<T_PointCloud>::isPreferPacketItem(uint32_t item_type) {
+  return item_type == INNO_ROBINE2X_ITEM_TYPE_COMPACT_POINTCLOUD;
 }
 
 template <typename T_PointCloud>
-bool RE2Parser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t size) {
-  return item_type == INNO_ROBINE2_TYPE_ANGLEHV_TABLE;
+bool RE2XParser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t size) {
+  return item_type == INNO_ROBINE2X_TYPE_ANGLEHV_TABLE;
 }
 
 template <typename T_PointCloud>
-void RE2Parser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t size) {
+void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t size) {
   const RE2DataPacket* pkt = reinterpret_cast<const RE2DataPacket*>(packet);
   double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
 
@@ -279,7 +279,7 @@ void RE2Parser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
 }
 
 template <typename T_PointCloud>
-void RE2Parser<T_PointCloud>::calculateAngles(const RE2BlockHeader &block_header) {
+void RE2XParser<T_PointCloud>::calculateAngles(const RE2BlockHeader &block_header) {
   int polygon_mod = block_header.p_angle;
   int facet_num = block_header.facet;
   int set_num = block_header.scan_id;
@@ -313,7 +313,7 @@ void RE2Parser<T_PointCloud>::calculateAngles(const RE2BlockHeader &block_header
 }
 
 template <typename T_PointCloud>
-void RE2Parser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) {
+void RE2XParser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) {
   size_t expected_size = sizeof(RE2DataPacket) + sizeof(InnoAngleHVTableHeader) + sizeof(hv_table_) + 512;
   if (table != nullptr && size < expected_size) {
     SY_LOG_ERROR("Invalid hv table size: %zu/%zu", size, expected_size);
@@ -346,11 +346,11 @@ void RE2Parser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) {
 }
 
 template <typename T_PointCloud>
-void RE2Parser<T_PointCloud>::initCorrections() {
+void RE2XParser<T_PointCloud>::initCorrections() {
   memset(nps_adjustment_, 0, sizeof(nps_adjustment_));
   for (uint32_t h = 0; h < kHRobinTableEffeHalfSize * 2 + 1; h++) {
     for (uint32_t xyz = 0; xyz < kXYZSize; xyz++) {
-      double k = robinE2_kInnoPs2Nps[xyz][h];
+      double k = robinE2X_kInnoPs2Nps[xyz][h];
       double u = k;  // * 0.001 / kAdjustmentUnitInMeterRobin_;
       double q = std::floor(u + 0.5);
       nps_adjustment_[h][xyz] = static_cast<int8_t>(q);

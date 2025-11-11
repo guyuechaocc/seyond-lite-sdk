@@ -34,14 +34,14 @@ class RawSource : public Source {
   uint32_t item_type_{INNO_ITEM_TYPE_NONE};
 };
 
-RawSource::RawSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
+inline RawSource::RawSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
 }
 
-RawSource::~RawSource() {
+inline RawSource::~RawSource() {
   stop();
 }
 
-bool RawSource::init() {
+inline bool RawSource::init() {
   if (init_flag_) {
     return true;
   }
@@ -56,7 +56,7 @@ bool RawSource::init() {
   return true;
 }
 
-bool RawSource::start() {
+inline bool RawSource::start() {
   if (start_flag_) {
     return true;
   }
@@ -72,7 +72,7 @@ bool RawSource::start() {
   return true;
 }
 
-void RawSource::getItemType(uint32_t& item_type) {
+inline void RawSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
   if (start_flag_) {
     SY_LOG_ERROR("Raw source is running, please stop it before getting item type");
@@ -94,7 +94,7 @@ void RawSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-void RawSource::splitRawFile(bool check_type) {
+inline void RawSource::splitRawFile(bool check_type) {
   size_t kMaxReadSize = 65536;
   while (!to_exit_recv_) {
     std::shared_ptr<Buffer> pkt = cb_get_pkt_(kMaxReadSize);

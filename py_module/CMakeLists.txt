@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.10)
 project(seyond_driver VERSION 1.0.0 LANGUAGES CXX)
 
 option(ENABLE_PCAP_SOURCE "Enable pcap input" OFF)
-option(ENABLE_TRANSFORM "Enable transform" OFF)
+option(ENABLE_TRANSFORM "Enable transform" ON)
 option(ENABLE_CRC_CHECK "Enable CRC check" OFF)
 option(ENABLE_CRC_HW "Enable CRC hardware acceleration" OFF)
 

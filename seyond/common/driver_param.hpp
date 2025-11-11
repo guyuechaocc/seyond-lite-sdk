@@ -52,7 +52,7 @@ enum LidarType {
   FALCON_K,
   ROBIN_W_GENERIC,
   ROBIN_E_LITE,
-  ROBIN_E2,
+  ROBIN_E2X,
   HUMMINGBIRD_D1
 };
 
@@ -110,12 +110,12 @@ enum InnoItemType {
   // ROBINELITE COMPACT POINTCLOUD, InnoCoPoint
   INNO_ROBINELITE_ITEM_TYPE_COMPACT_POINTCLOUD = 16,
 
-  // ROBIN_E2 SPHERE POINTCLOUD
-  INNO_ROBINE2_ITEM_TYPE_SPHERE_POINTCLOUD = 17,
-  // ROBIN_E2 SPHERE POINTCLOUD, InnoEnXyzPoint
-  INNO_ROBINE2_ITEM_TYPE_XYZ_POINTCLOUD = 18,
-  // ROBINE2 COMPACT POINTCLOUD, InnoCoPoint
-  INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD = 19,
+  // ROBIN_E2X SPHERE POINTCLOUD
+  INNO_ROBINE2X_ITEM_TYPE_SPHERE_POINTCLOUD = 17,
+  // ROBIN_E2X SPHERE POINTCLOUD, InnoEnXyzPoint
+  INNO_ROBINE2X_ITEM_TYPE_XYZ_POINTCLOUD = 18,
+  // ROBINE2X COMPACT POINTCLOUD, InnoCoPoint
+  INNO_ROBINE2X_ITEM_TYPE_COMPACT_POINTCLOUD = 19,
 
   // HUMMINGBIRD SPHERE POINTCLOUD
   INNO_HB_ITEM_TYPE_SPHERE_POINTCLOUD = 20,
@@ -123,6 +123,13 @@ enum InnoItemType {
   INNO_HB_ITEM_TYPE_XYZ_POINTCLOUD = 21,
   // HUMMINGBIRD COMPACT POINTCLOUD, InnoCoPoint
   INNO_HB_ITEM_TYPE_COMPACT_POINTCLOUD = 22,
+
+  // ROBIN_E2 SPHERE POINTCLOUD
+  INNO_ROBINE2_ITEM_TYPE_SPHERE_POINTCLOUD = 23,
+  // ROBIN_E2 SPHERE POINTCLOUD, InnoEnXyzPoint
+  INNO_ROBINE2_ITEM_TYPE_XYZ_POINTCLOUD = 24,
+  // ROBINE2 COMPACT POINTCLOUD, InnoCoPoint
+  INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD = 25,
 
   // ROBINW AngleHV TABLE
   INNO_ROBINW_ITEM_TYPE_ANGLEHV_TABLE = 100,
@@ -132,9 +139,11 @@ enum InnoItemType {
   INNO_FALCON_RING_ID_TABLE = 102,
   // HUMMINGBIRD AngleHV TABLE
   INNO_HB_ITEM_TYPE_ANGLEHV_TABLE = 103,
-  // ROBIN_E2 AngleHV TABLE
-  INNO_ROBINE2_TYPE_ANGLEHV_TABLE = 104,
-  INNO_ITEM_TYPE_MAX = 105,
+  // ROBIN_E2X AngleHV TABLE
+  INNO_ROBINE2X_TYPE_ANGLEHV_TABLE = 104,
+  // ROBINE2 AngleHV TABLE
+  INNO_ROBINE2_TYPE_ANGLEHV_TABLE = 105,
+  INNO_ITEM_TYPE_MAX = 106,
 };
 
 // Remote Lidar Message Level
@@ -171,7 +180,7 @@ inline bool isTableItem(uint32_t item_type) {
   return item_type == INNO_ROBINW_ITEM_TYPE_ANGLEHV_TABLE ||
          item_type == INNO_ROBINE_LITE_TYPE_ANGLEHV_TABLE ||
          item_type == INNO_FALCON_RING_ID_TABLE ||
-         item_type == INNO_ROBINE2_TYPE_ANGLEHV_TABLE ||
+         item_type == INNO_ROBINE2X_TYPE_ANGLEHV_TABLE ||
          item_type == INNO_HB_ITEM_TYPE_ANGLEHV_TABLE;
 }
 
@@ -183,7 +192,7 @@ inline bool isMessageItem(uint32_t item_type) {
 inline bool isCompactLidar(LidarType lidar_type) {
   return lidar_type == ROBIN_W_GENERIC ||
          lidar_type == ROBIN_E_LITE ||
-         lidar_type == ROBIN_E2 ||
+         lidar_type == ROBIN_E2X ||
          lidar_type == HUMMINGBIRD_D1;
 }
 
@@ -194,8 +203,8 @@ inline LidarType itemToLidarType(uint32_t item_type) {
     return ROBIN_W_GENERIC;
   } else if (item_type == INNO_ROBINELITE_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return ROBIN_E_LITE;
-  } else if (item_type == INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD) {
-    return ROBIN_E2;
+  } else if (item_type == INNO_ROBINE2X_ITEM_TYPE_COMPACT_POINTCLOUD) {
+    return ROBIN_E2X;
   } else if (item_type == INNO_HB_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return HUMMINGBIRD_D1;
   }
@@ -211,8 +220,8 @@ inline std::string lidarTypeToStr(LidarType lidar_type) {
       return "Robin_W";
     case ROBIN_E_LITE:
       return "Robin_E1X";
-    case ROBIN_E2:
-      return "Robin_E2";
+    case ROBIN_E2X:
+      return "Robin_E2X";
     case HUMMINGBIRD_D1:
       return "Hummingbird_D1";
     default:

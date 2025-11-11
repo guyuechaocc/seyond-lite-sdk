@@ -51,11 +51,11 @@ class PcapOnlineSource : public Source {
   PcapBuffer cache_[PCAP_CACHE_LENGTH];
 };
 
-PcapOnlineSource::PcapOnlineSource(const SourceParam& param) : Source(param) {
+inline PcapOnlineSource::PcapOnlineSource(const SourceParam& param) : Source(param) {
   device_found_ = false;
 }
 
-PcapOnlineSource::~PcapOnlineSource() {
+inline PcapOnlineSource::~PcapOnlineSource() {
   stop();
 
   if (pcap_ != nullptr) {
@@ -64,7 +64,7 @@ PcapOnlineSource::~PcapOnlineSource() {
   }
 }
 
-bool PcapOnlineSource::init() {
+inline bool PcapOnlineSource::init() {
   if (init_flag_) {
     return true;
   }
@@ -86,7 +86,7 @@ bool PcapOnlineSource::init() {
   return true;
 }
 
-bool PcapOnlineSource::start() {
+inline bool PcapOnlineSource::start() {
   if (start_flag_) {
     return true;
   }
@@ -102,7 +102,7 @@ bool PcapOnlineSource::start() {
   return true;
 }
 
-void PcapOnlineSource::getItemType(uint32_t& item_type) {
+inline void PcapOnlineSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
   if (start_flag_) {
     SY_LOG_ERROR("Pcap online source is running, please stop it before getting item type");
@@ -129,7 +129,7 @@ void PcapOnlineSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-void PcapOnlineSource::initDevice(std::string dev_name) {
+inline void PcapOnlineSource::initDevice(std::string dev_name) {
   char errbuf[PCAP_ERRBUF_SIZE];
   pcap_ = pcap_open_live(dev_name.c_str(), BUFSIZ, 0, 1000, errbuf);
   if (pcap_ == nullptr) {
@@ -149,7 +149,7 @@ void PcapOnlineSource::initDevice(std::string dev_name) {
   }
 }
 
-bool PcapOnlineSource::findDevice() {
+inline bool PcapOnlineSource::findDevice() {
   if (device_found_) {
     SY_LOG_INFO("Device already found: %s", device_name_.c_str());
     return true;
@@ -201,7 +201,7 @@ bool PcapOnlineSource::findDevice() {
   return true;
 }
 
-void PcapOnlineSource::packetHandler(u_char* user, const struct pcap_pkthdr* pcap_header, const u_char* pcap_data) {
+inline void PcapOnlineSource::packetHandler(u_char* user, const struct pcap_pkthdr* pcap_header, const u_char* pcap_data) {
   if (user == nullptr) {
     return;
   }
@@ -210,7 +210,7 @@ void PcapOnlineSource::packetHandler(u_char* user, const struct pcap_pkthdr* pca
   source->parsePacket(pcap_header, pcap_data);
 }
 
-void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header, const u_char* pcap_data) {
+inline void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header, const u_char* pcap_data) {
   if (pcap_header == nullptr || pcap_data == nullptr) {
     SY_LOG_ERROR("Invalid packet header or data");
     return;
@@ -343,7 +343,7 @@ void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header, const 
   pushPacket(pkt, is_prefer);
 }
 
-void PcapOnlineSource::pcapLoop(bool check_type) {
+inline void PcapOnlineSource::pcapLoop(bool check_type) {
   check_type_ = check_type;
   pcap_loop(pcap_, -1, packetHandler, reinterpret_cast<u_char*>(this));
 }

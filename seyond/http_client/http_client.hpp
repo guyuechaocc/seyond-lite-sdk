@@ -48,12 +48,12 @@ class HttpClient {
   httplib::Client client_;
 };
 
-HttpClient::HttpClient(const SourceParam& param) :
+inline HttpClient::HttpClient(const SourceParam& param) :
   client_(param.source_ip, param.source_port) {
   client_.set_connection_timeout(5);
 }
 
-bool HttpClient::get_pcs_enabled(int32_t& pcs_enabled) {
+inline bool HttpClient::get_pcs_enabled(int32_t& pcs_enabled) {
   auto res = client_.Get("/command/?get_enabled");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
@@ -69,7 +69,7 @@ bool HttpClient::get_pcs_enabled(int32_t& pcs_enabled) {
   return false;
 }
 
-bool HttpClient::get_hv_table(std::vector<uint8_t>& buffer) {
+inline bool HttpClient::get_hv_table(std::vector<uint8_t>& buffer) {
   auto res = client_.Get("/command/?get_anglehv_table");
   if (res && res->status == 200) {
     buffer.assign(res->body.begin(), res->body.end());
@@ -78,7 +78,7 @@ bool HttpClient::get_hv_table(std::vector<uint8_t>& buffer) {
   return false;
 }
 
-bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_port, uint16_t& message_port,
+inline bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_port, uint16_t& message_port,
                                   std::string& multicast_ip, std::string& host_ip) {
   auto res = client_.Get("/command/?get_udp_ports_ip");
   if (res && res->status == 200) {
@@ -117,7 +117,7 @@ bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_port, ui
   return false;
 }
 
-bool HttpClient::get_lidar_version(LidarVersion& lidar_version) {
+inline bool HttpClient::get_lidar_version(LidarVersion& lidar_version) {
   std::string tmp_str;
   auto res = client_.Get("/command/?get_sw_version");
   if (res && res->status == 200) {
@@ -158,7 +158,7 @@ bool HttpClient::get_lidar_version(LidarVersion& lidar_version) {
   return true;
 }
 
-bool HttpClient::get_reflectance_mode(InnoReflectanceMode& reflectance_mode) {
+inline bool HttpClient::get_reflectance_mode(InnoReflectanceMode& reflectance_mode) {
   auto res = client_.Get("/command/?get_reflectance_mode");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
@@ -174,7 +174,7 @@ bool HttpClient::get_reflectance_mode(InnoReflectanceMode& reflectance_mode) {
   return false;
 }
 
-bool HttpClient::get_return_mode(InnoMultipleReturnMode& return_mode) {
+inline bool HttpClient::get_return_mode(InnoMultipleReturnMode& return_mode) {
   auto res = client_.Get("/command/?get_return_mode");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
@@ -190,7 +190,7 @@ bool HttpClient::get_return_mode(InnoMultipleReturnMode& return_mode) {
   return false;
 }
 
-bool HttpClient::set_lidar_reboot() {
+inline bool HttpClient::set_lidar_reboot() {
   auto res = client_.Get("/command/?set_reboot=1");
   if (res && res->status == 200) {
     return true;
@@ -198,7 +198,7 @@ bool HttpClient::set_lidar_reboot() {
   return false;
 }
 
-bool HttpClient::set_pcs_enabled(int32_t pcs_enabled) {
+inline bool HttpClient::set_pcs_enabled(int32_t pcs_enabled) {
   if (pcs_enabled != 0 && pcs_enabled != 1) {
     SY_LOG_ERROR("pcs_enabled should be 0 or 1");
     return false;
@@ -211,7 +211,7 @@ bool HttpClient::set_pcs_enabled(int32_t pcs_enabled) {
   return false;
 }
 
-bool HttpClient::set_reflectance_mode(InnoReflectanceMode reflectance_mode) {
+inline bool HttpClient::set_reflectance_mode(InnoReflectanceMode reflectance_mode) {
   std::string url = "/command/?set_reflectance_mode=" + std::to_string(static_cast<int32_t>(reflectance_mode));
   auto res = client_.Get(url.c_str());
   if (res && res->status == 200) {
@@ -220,7 +220,7 @@ bool HttpClient::set_reflectance_mode(InnoReflectanceMode reflectance_mode) {
   return false;
 }
 
-bool HttpClient::set_return_mode(InnoMultipleReturnMode return_mode) {
+inline bool HttpClient::set_return_mode(InnoMultipleReturnMode return_mode) {
   std::string url = "/command/?set_return_mode=" + std::to_string(static_cast<int32_t>(return_mode));
   auto res = client_.Get(url.c_str());
   if (res && res->status == 200) {
@@ -229,7 +229,7 @@ bool HttpClient::set_return_mode(InnoMultipleReturnMode return_mode) {
   return false;
 }
 
-bool HttpClient::set_falcon_ring_id_table(int32_t falcon_ring_id_table) {
+inline bool HttpClient::set_falcon_ring_id_table(int32_t falcon_ring_id_table) {
   if (falcon_ring_id_table != 0 && falcon_ring_id_table !=1) {
     SY_LOG_ERROR("falcon_ring_id_table should be 0 or 1");
     return false;
@@ -243,7 +243,7 @@ bool HttpClient::set_falcon_ring_id_table(int32_t falcon_ring_id_table) {
 }
 
 
-bool HttpClient::get_value_from_response(const std::string& response, const std::string start_key,
+inline bool HttpClient::get_value_from_response(const std::string& response, const std::string start_key,
                                      const std::string end_key, std::string& value) {
   size_t start = response.find(start_key);
   if (start != std::string::npos) {

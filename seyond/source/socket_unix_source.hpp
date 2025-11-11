@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/time.h>
 
 #include <vector>
 #include <set>
@@ -45,10 +46,10 @@ class SocketSource : public Source {
   std::chrono::system_clock::time_point check_type_start_time_;
 };
 
-SocketSource::SocketSource(const SourceParam& param) : Source(param) {
+inline SocketSource::SocketSource(const SourceParam& param) : Source(param) {
 }
 
-SocketSource::~SocketSource() {
+inline SocketSource::~SocketSource() {
   stop();
   for (size_t i = 0; i < socket_fds_.size(); ++i) {
     if (recv_threads_[i].joinable()) {
@@ -61,7 +62,7 @@ SocketSource::~SocketSource() {
   }
 }
 
-bool SocketSource::init() {
+inline bool SocketSource::init() {
   if (init_flag_) {
     return true;
   }
@@ -88,7 +89,7 @@ bool SocketSource::init() {
   return true;
 }
 
-bool SocketSource::start() {
+inline bool SocketSource::start() {
   if (start_flag_) {
     return true;
   }
@@ -106,7 +107,7 @@ bool SocketSource::start() {
   return true;
 }
 
-void SocketSource::stop() {
+inline void SocketSource::stop() {
   if (start_flag_) {
     to_exit_recv_ = true;
 
@@ -120,7 +121,7 @@ void SocketSource::stop() {
   }
 }
 
-void SocketSource::getItemType(uint32_t& item_type) {
+inline void SocketSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
   if (start_flag_) {
     SY_LOG_ERROR("Socket source is running, please stop it before getting item type");
@@ -149,7 +150,7 @@ void SocketSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-int SocketSource::createSocket(uint16_t port, const char *multicast_ip, const char *host_ip) {
+inline int SocketSource::createSocket(uint16_t port, const char *multicast_ip, const char *host_ip) {
   int socket_fd = -1;
   struct sockaddr_in servaddr;
   if ((socket_fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
@@ -196,7 +197,7 @@ int SocketSource::createSocket(uint16_t port, const char *multicast_ip, const ch
   return socket_fd;
 }
 
-void SocketSource::recvPacket(uint32_t index, bool check_type) {
+inline void SocketSource::recvPacket(uint32_t index, bool check_type) {
   uint32_t timeout_flag = 1;
   uint32_t eagain_count = 1;
   size_t kMaxReadSize = 65536;

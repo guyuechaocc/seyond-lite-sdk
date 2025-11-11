@@ -11,7 +11,7 @@ ext_modules = [
         ['bindings.cc'],
         include_dirs=[pybind11_include, '../'],
         language='c++',
-        extra_compile_args=[],  # '-DENABLE_TRANSFORM'
+        extra_compile_args=['-DENABLE_TRANSFORM'],
         extra_link_args=[],     # '-lpthread'
     ),
 ]

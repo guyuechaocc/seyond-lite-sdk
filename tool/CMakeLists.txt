@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR})
 
-option(BUILD_PCL_VIEWER "Build pcl_viewer tool" OFF)
+option(BUILD_PCL_TOOL "Build pcl tool" OFF)
 
 if(MSVC)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /Wall")
@@ -30,7 +30,7 @@ include_directories(
   ${Seyond_INCLUDE_DIRS}
 )
 
-# pcl_viewer tool
+# pcd_saver tool
 add_executable(pcd_saver
     pcd_saver.cc
   )
@@ -55,7 +55,7 @@ target_link_libraries(packet_monitor
 )
 
 
-if(BUILD_PCL_VIEWER)
+if(BUILD_PCL_TOOL)
   find_package(PCL REQUIRED)
   include_directories(${PCL_INCLUDE_DIRS})
 
@@ -67,4 +67,13 @@ if(BUILD_PCL_VIEWER)
     ${Seyond_LIBRARIES}
     ${PCL_LIBRARIES}
   )
+
+  add_executable(pcl_pcd_saver
+    pcl_pcd_saver.cc
+  )
+  target_link_libraries(pcl_pcd_saver
+    ${Seyond_LIBRARIES}
+    ${PCL_LIBRARIES}
+  )
+
 endif()

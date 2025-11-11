@@ -86,7 +86,7 @@ PYBIND11_MODULE(seyond_driver, m) {
         .value("FALCON_K", seyond::LidarType::FALCON_K)
         .value("ROBIN_W_GENERIC", seyond::LidarType::ROBIN_W_GENERIC)
         .value("ROBIN_E_LITE", seyond::LidarType::ROBIN_E_LITE)
-        .value("ROBIN_E2", seyond::LidarType::ROBIN_E2)
+        .value("ROBIN_E2X", seyond::LidarType::ROBIN_E2X)
         .value("HUMMINGBIRD_D1", seyond::LidarType::HUMMINGBIRD_D1)
         .export_values();
 

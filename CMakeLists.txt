@@ -4,7 +4,7 @@ project(seyond VERSION 1.0.0 LANGUAGES CXX)
 
 option(BUILD_DEMO "Build demo" ON)
 option(BUILD_TOOL "Build tool" ON)
-option(BUILD_PCL_VIEWER "Build pcl_viewer tool" OFF)
+option(BUILD_PCL_TOOL "Build pcl tool" OFF)
 
 option(ENABLE_PCAP_SOURCE "Enable pcap input" OFF)
 option(ENABLE_TRANSFORM "Enable transform" OFF)
@@ -37,7 +37,11 @@ endif()
 
 if(WIN32)
 else()
-  list(APPEND EXTERNAL_LIBS pthread)
+  if(DEFINED ENV{QNX_HOST} AND DEFINED ENV{QNX_TARGET})
+    list(APPEND EXTERNAL_LIBS socket)
+  else()
+    list(APPEND EXTERNAL_LIBS pthread)
+  endif()
 endif()
 
 if(ENABLE_PCAP_SOURCE)
@@ -119,7 +123,7 @@ if(BUILD_TOOL)
   )
 endif()
 
-if(BUILD_PCL_VIEWER)
+if(BUILD_PCL_TOOL)
   find_package(PCL REQUIRED)
   include_directories(${PCL_INCLUDE_DIRS})
   list(APPEND EXTERNAL_LIBS ${PCL_LIBRARIES})
@@ -133,6 +137,17 @@ if(BUILD_PCL_VIEWER)
   target_link_libraries(pcl_viewer
     ${EXTERNAL_LIBS}
   )
+
+  add_executable(pcl_pcd_saver
+    tool/pcl_pcd_saver.cc
+  )
+  set_target_properties(pcl_pcd_saver PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/tool
+  )
+  target_link_libraries(pcl_pcd_saver
+    ${EXTERNAL_LIBS}
+  )
+
 endif()
 
 if(UNIX)

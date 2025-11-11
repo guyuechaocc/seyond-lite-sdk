@@ -1,5 +1,18 @@
 # CHANGELOG 
 
+## [v1.0.4] (2025-11-11)
+
+### Added
+- Support QNX compilation.
+- Add pcl_pcd_saver tool to save point cloud to PCD files.
+
+### Changed
+- Update RobinE2 lidar nps correction.
+- Change ROBIN_E2 to ROBIN_E2X.
+
+### Fixed
+- Add inline keyword to fix multiple definition error.
+
 ## [v1.0.3] (2025-10-22)
 
 ### Added
