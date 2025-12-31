@@ -220,17 +220,21 @@ inline void SocketSource::recvPacket(uint32_t index, bool check_type) {
   uint32_t eagain_count = 1;
   size_t kMaxReadSize = 65536;
 
+  // Set socket to non-blocking mode temporarily to clear kernel buffer
+  std::shared_ptr<Buffer> pkt_tmp = cb_get_pkt_(kMaxReadSize);
+  int flags = fcntl(socket_fds_[index], F_GETFL, 0);
+  fcntl(socket_fds_[index], F_SETFL, flags | O_NONBLOCK);
+  int r = 0;
+  while (r >= 0) {
+    r = recvfrom(socket_fds_[index], pkt_tmp->buf(), pkt_tmp->bufSize(), 0, nullptr, nullptr);
+  }
+  fcntl(socket_fds_[index], F_SETFL, flags);
+  pushPacket(pkt_tmp, false);
+
   while (!to_exit_recv_) {
     std::shared_ptr<Buffer> pkt = cb_get_pkt_(kMaxReadSize);
     bool is_prefer = false;
     int n = 0;
-    // Set socket to non-blocking mode temporarily to clear kernel buffer
-    int flags = fcntl(socket_fds_[index], F_GETFL, 0);
-    fcntl(socket_fds_[index], F_SETFL, flags | O_NONBLOCK);
-    while (n >= 0) {
-      n = recvfrom(socket_fds_[index], pkt->buf(), pkt->bufSize(), 0, nullptr, nullptr);
-    }
-    fcntl(socket_fds_[index], F_SETFL, flags);
 
     struct sockaddr_in cliaddr;
     socklen_t len = sizeof(cliaddr);

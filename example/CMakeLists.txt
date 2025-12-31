@@ -15,12 +15,16 @@ else()
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O2 -s")
 endif()
 
-find_package(Seyond REQUIRED)
+find_package(Seyond QUIET)
 
 if (Seyond_FOUND)
   message(STATUS "Found seyond: ${Seyond_VERSION}")
   message(STATUS "seyond include dirs: ${Seyond_INCLUDE_DIRS}")
   message(STATUS "seyond libraries: ${Seyond_LIBRARIES}")
+else()
+  message("Could not find installed seyond, using local copy")
+  set(Seyond_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/../")
+  set(Seyond_LIBRARIES "pthread")
 endif()
 
 include_directories(

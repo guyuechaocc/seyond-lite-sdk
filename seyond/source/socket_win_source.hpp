@@ -217,6 +217,22 @@ inline void SocketSource::recvPacket(uint32_t index, bool check_type) {
   uint32_t eagain_count = 1;
   size_t kMaxReadSize = 65536;
 
+  // Set socket to non-blocking mode temporarily to clear kernel buffer
+  std::shared_ptr<Buffer> pkt_tmp = cb_get_pkt_(kMaxReadSize);
+  u_long mode = 1;
+  if (ioctlsocket(socket_fds_[index], FIONBIO, &mode) != 0) {
+    SY_LOG_ERROR("ioctlsocket FIONBIO set failed");
+  }
+  int r = 0;
+  while (r >= 0) {
+    r = recvfrom(socket_fds_[index], reinterpret_cast<char *>(pkt_tmp->buf()), pkt_tmp->bufSize(), 0, nullptr, nullptr);
+  }
+  mode = 0;
+  if (ioctlsocket(socket_fds_[index], FIONBIO, &mode) != 0) {
+    SY_LOG_ERROR("ioctlsocket FIONBIO reset failed");
+  }
+  pushPacket(pkt_tmp, false);
+
   while (!to_exit_recv_) {
     std::shared_ptr<Buffer> pkt = cb_get_pkt_(kMaxReadSize);
     bool is_prefer = false;
@@ -224,18 +240,6 @@ inline void SocketSource::recvPacket(uint32_t index, bool check_type) {
     struct sockaddr_in cliaddr;
     socklen_t len = sizeof(cliaddr);
     int n = 0;
-    // Set socket to non-blocking mode temporarily to clear kernel buffer
-    u_long mode = 1;
-    if (ioctlsocket(socket_fds_[index], FIONBIO, &mode) != 0) {
-      SY_LOG_ERROR("ioctlsocket FIONBIO set failed");
-    }
-    while (n >= 0) {
-        n = recvfrom(socket_fds_[index], reinterpret_cast<char*>(pkt->buf()), pkt->bufSize(), 0, nullptr, nullptr);
-    }
-    mode = 0;
-    if (ioctlsocket(socket_fds_[index], FIONBIO, &mode) != 0) {
-      SY_LOG_ERROR("ioctlsocket FIONBIO reset failed");
-    }
 
     while (-1 == (n = recvfrom(socket_fds_[index], reinterpret_cast<char *>(pkt->buf()), pkt->bufSize(), 0,
                                (struct sockaddr *)&cliaddr, &len)) &&
