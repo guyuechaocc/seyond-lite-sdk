@@ -1,5 +1,34 @@
 # CHANGELOG 
 
+## [v1.0.5x] (unreleased)
+
+### Removed
+- Remove directPushPacket and getStatusInfo api.
+
+### Changed
+- Update access specifiers of some members in LidarDriver to protected.
+- Update InnoStatusPacket info.
+
+### Added
+- Add status packet callback api.
+- Add LidarFault enum definition.
+- Add doc files.
+
+### Fixed
+- Fix the state update in stop() api.
+- Clear socket kernel buffer when starting receiving packets.
+
+## [v1.0.5] (2025-12-19)
+
+### Changed
+- Update Copyright info in code files.
+- Update log macro definition.
+
+### Fixed
+- Fix HV table size check issue.
+- Support lidar simulator HV table api.
+
+
 ## [v1.0.4] (2025-11-11)
 
 ### Added

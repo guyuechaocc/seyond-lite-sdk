@@ -1,10 +1,31 @@
-/*
- *  Copyright (C) 2025 Seyond Inc.
- *
- *  License: Apache License
- *
- *  $Id$
- */
+/**********************************************************************************************************************
+Copyright (c) 2025 Seyond
+All rights reserved
+
+By downloading, copying, installing or using the software you agree to this license. If you do not agree to this
+license, do not download, install, copy or use the software.
+
+License Agreement
+For Seyond LiDAR SDK Library
+(2-clause BSD License)
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+**********************************************************************************************************************/
 
 #pragma once
 
@@ -40,9 +61,8 @@ class LidarDriver {
   std::shared_ptr<T_PointCloud> getPointCloud();
   void freePointCloud(std::shared_ptr<T_PointCloud> cloud);
   void regPacketCallback(std::function<void(const uint8_t* pkt, size_t size)> pkt_cb);
+  void regStatusPacketCallback(std::function<void(const InnoStatusPacket& status_packet)> status_pkt_cb);
   bool recordHVTable(std::vector<uint8_t>& file_content);
-
-  void getStatusInfo(InnoStatusPacket& status_packet);
 
   bool getParamsFromServer(DriverParam& param);
 
@@ -51,9 +71,7 @@ class LidarDriver {
   void stop();
   bool isSourceExitRecv() const;
 
-  void directPushPacket(const uint8_t* data, size_t size);
-
- private:
+ protected:
   std::shared_ptr<Buffer> packetGet(size_t size);
   void packetPut(std::shared_ptr<Buffer> pkt, bool prefer);
 
@@ -63,7 +81,7 @@ class LidarDriver {
   void processPacket();
   void internalProcessPacket(std::shared_ptr<Buffer> pkt);
 
-  void updateStatusInfo(std::shared_ptr<Buffer> pkt);
+  void processStatusPacket(std::shared_ptr<Buffer> pkt);
 
   void processMessagePacket(std::shared_ptr<Buffer> pkt);
 
@@ -80,6 +98,7 @@ class LidarDriver {
   SyncQueue<std::shared_ptr<T_PointCloud>> point_cloud_queue_;
 
   std::function<void(const uint8_t* pkt, size_t size)> pkt_cb_;
+  std::function<void(const InnoStatusPacket& status_packet)> status_pkt_cb_;
 
   std::thread handle_thread_;
   bool to_exit_handle_;
@@ -87,9 +106,6 @@ class LidarDriver {
   bool start_flag_;
 
   bool source_exit_status_;
-
-  std::mutex status_mutex_;
-  InnoStatusPacket current_status_packet_{};
 
   PriorityQueue misorder_queue_;
   bool is_first_packet_;
@@ -139,6 +155,12 @@ void LidarDriver<T_PointCloud>::regPacketCallback(std::function<void(const uint8
 }
 
 template <typename T_PointCloud>
+void LidarDriver<T_PointCloud>::regStatusPacketCallback(
+    std::function<void(const InnoStatusPacket& status_packet)> status_pkt_cb) {
+  status_pkt_cb_ = status_pkt_cb;
+}
+
+template <typename T_PointCloud>
 bool LidarDriver<T_PointCloud>::recordHVTable(std::vector<uint8_t>& file_content) {
   if (!isCompactLidar(driver_param_.lidar_type)) {
     return true;
@@ -155,7 +177,15 @@ bool LidarDriver<T_PointCloud>::recordHVTable(std::vector<uint8_t>& file_content
 
   if (http_client_ptr_) {
     if (http_client_ptr_->get_hv_table(anglehv_table)) {
+      if (anglehv_table.size() < sizeof(InnoCommonHeader)) {
+        SY_LOG_ERROR("HV table size(%zu) is too small", anglehv_table.size());
+        return false;
+      }
       const InnoCommonHeader *header = reinterpret_cast<const InnoCommonHeader *>(anglehv_table.data());
+      if (anglehv_table.size() != header->size) {
+        SY_LOG_ERROR("HV table size(%zu) mismatch with header size(%u)", anglehv_table.size(), header->size);
+        return false;
+      }
       if (!CRC::crc32c_check_header(header)) {
         SY_LOG_ERROR("CRC check failed for hv table");
         return false;
@@ -311,6 +341,8 @@ bool LidarDriver<T_PointCloud>::start() {
   to_exit_handle_ = false;
   handle_thread_ = std::thread(std::bind(&LidarDriver<T_PointCloud>::processPacket, this));
 
+  is_first_packet_ = true;
+  source_exit_status_ = false;
   source_ptr_->start();
 
   start_flag_ = true;
@@ -324,14 +356,16 @@ void LidarDriver<T_PointCloud>::stop() {
   }
 
   source_ptr_->stop();
+  source_exit_status_ = true;
 
   to_exit_handle_ = true;
   handle_thread_.join();
 
   // clear all points before next session
-  if (parser_ptr_->point_cloud_) {
-    parser_ptr_->point_cloud_->points.clear();
-  }
+  parser_ptr_->resetPointCloud();
+  pkt_queue_.clear();
+  point_cloud_queue_.clear();
+  misorder_queue_.clear();
 
   start_flag_ = false;
 }
@@ -339,22 +373,6 @@ void LidarDriver<T_PointCloud>::stop() {
 template <typename T_PointCloud>
 bool LidarDriver<T_PointCloud>::isSourceExitRecv() const {
   return source_exit_status_;
-}
-
-template <typename T_PointCloud>
-void LidarDriver<T_PointCloud>::directPushPacket(const uint8_t *data, size_t size) {
-  if (parser_ptr_.get() == nullptr) {
-    // 1) get item_type
-    CommonPacketHeader *header = reinterpret_cast<CommonPacketHeader *>(const_cast<uint8_t *>(data));
-    uint32_t item_type = header->type;
-    driver_param_.lidar_type = itemToLidarType(item_type);
-    // 2) create parser
-    parser_ptr_ =
-        ParserFactory<T_PointCloud>::createParser(driver_param_.lidar_type, driver_param_.parser_param);
-    parser_ptr_->point_cloud_ = pointCloudGet();
-    parser_ptr_->regCallback(std::bind(&LidarDriver<T_PointCloud>::publishFrame, this));
-  }
-  parser_ptr_->processInnoDataPacket(data, size);
 }
 
 template <typename T_PointCloud>
@@ -394,7 +412,7 @@ void LidarDriver<T_PointCloud>::packetPut(std::shared_ptr<Buffer> pkt, bool pref
   CommonPacketHeader *header = reinterpret_cast<CommonPacketHeader *>(pkt->buf());
 
   if (header_common->version.magic_number == kInnoMagicNumberStatusPacket) {
-    updateStatusInfo(pkt);
+    processStatusPacket(pkt);
     free_pkt_queue_.push(pkt);
     return;
   }
@@ -557,26 +575,17 @@ void LidarDriver<T_PointCloud>::processPacket() {
 }
 
 template <typename T_PointCloud>
-void LidarDriver<T_PointCloud>::updateStatusInfo(std::shared_ptr<Buffer> pkt) {
+void LidarDriver<T_PointCloud>::processStatusPacket(std::shared_ptr<Buffer> pkt) {
+  InnoStatusPacket status_packet{};
   if (pkt->dataSize() == sizeof(InnoStatusPacketV1)) {
-    InnoStatusPacketV1 *status_packet = reinterpret_cast<InnoStatusPacketV1 *>(pkt->buf());
-    {
-      std::lock_guard<std::mutex> lock(status_mutex_);
-      std::memcpy(&current_status_packet_, status_packet, sizeof(InnoStatusPacketV1));
-    }
+    InnoStatusPacketV1 *v1_status_packet = reinterpret_cast<InnoStatusPacketV1 *>(pkt->buf());
+    std::memcpy(&status_packet, v1_status_packet, sizeof(InnoStatusPacketV1));
   } else {
-    InnoStatusPacket *status_packet = reinterpret_cast<InnoStatusPacket *>(pkt->buf());
-    {
-      std::lock_guard<std::mutex> lock(status_mutex_);
-      current_status_packet_ = *status_packet;
-    }
+    status_packet = *reinterpret_cast<InnoStatusPacket *>(pkt->buf());
   }
-}
-
-template <typename T_PointCloud>
-void LidarDriver<T_PointCloud>::getStatusInfo(InnoStatusPacket& status_packet) {
-  std::lock_guard<std::mutex> lock(status_mutex_);
-  status_packet = current_status_packet_;
+  if (status_pkt_cb_) {
+    status_pkt_cb_(status_packet);
+  }
 }
 
 template <typename T_PointCloud>

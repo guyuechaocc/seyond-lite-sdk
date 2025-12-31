@@ -1,10 +1,31 @@
-/*
- *  Copyright (C) 2025 Seyond Inc.
- *
- *  License: Apache License
- *
- *  $Id$
- */
+/**********************************************************************************************************************
+Copyright (c) 2025 Seyond
+All rights reserved
+
+By downloading, copying, installing or using the software you agree to this license. If you do not agree to this
+license, do not download, install, copy or use the software.
+
+License Agreement
+For Seyond LiDAR SDK Library
+(2-clause BSD License)
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+**********************************************************************************************************************/
 #include <signal.h>
 
 #include <iostream>
@@ -12,6 +33,7 @@
 #include <thread>
 #include <fstream>
 #include <atomic>
+#include <chrono>
 
 #include <seyond/common/common_header.hpp>
 #include <seyond/driver/lidar_driver.hpp>
@@ -59,6 +81,10 @@ uint64_t pointcloud_frame_number = 0;
 std::atomic<bool> force_stop(false);
 bool is_first_print = true;
 
+// record log
+bool record_log = false;
+std::ofstream log_file;
+
 void histogram(int bins) {
   std::vector<int> hist(bins, 0);
   double min_value = (std::numeric_limits<double>::max)();
@@ -91,6 +117,9 @@ void histogram(int bins) {
 }
 
 void print_status(uint16_t sub_seq) {
+  std::string record_info;
+  record_info += seyond::getTimestampNow();
+  record_info += ",";
   if (is_first_print) {
     is_first_print = false;
     std::cout << "\033[2J\033[H";  // Clear the console
@@ -109,6 +138,7 @@ void print_status(uint16_t sub_seq) {
       pointcloud_frame_number = 1;  // Avoid division by zero
     }
     SY_LOG_INFO("AVG Points Per Frame: %lu", window_points_num / pointcloud_frame_number);
+    record_info += std::to_string(window_points_num / pointcloud_frame_number) + ",";
     window_points_num = 0;
     pointcloud_frame_number = 0;
   }
@@ -117,6 +147,7 @@ void print_status(uint16_t sub_seq) {
   auto elapsed_time = std::chrono::duration<double>(hz_end_time - hz_start_time).count();
   hz = static_cast<double>(frame_number) / elapsed_time;
   SY_LOG_INFO("Frame HZ: %.3f", hz);
+  record_info +=std::to_string(hz) + ",";
   hz_start_time = hz_end_time;
 
   // AVG Frame Scan Time
@@ -126,6 +157,7 @@ void print_status(uint16_t sub_seq) {
   }
   avg_scan_time = total_scan_time / static_cast<double>(scan_frame_number);
   SY_LOG_INFO("AVG Frame Scan Time: %.3f ms", avg_scan_time);
+  record_info += std::to_string(avg_scan_time) + ",";
   total_scan_time = 0.0;
   scan_frame_number = 0;
 
@@ -145,6 +177,9 @@ void print_status(uint16_t sub_seq) {
       1.0 - static_cast<double>(received_packets_count) / static_cast<double>(total_expected_packets_count + 1);
   SY_LOG_INFO("Total Packet Loss Rate: %.4f%% [%lu/%lu]", packet_loss_rate * 100, received_packets_count,
               total_expected_packets_count + 1);
+  record_info += std::to_string(packet_loss_rate * 100) + "% [" +
+                 std::to_string(received_packets_count) + "/" + std::to_string(total_expected_packets_count + 1) +
+                 "],";
 
   // Latency statistics
   if (seyond::isOnlineSource(param.source_type) || param.source_type == seyond::SourceType::PCAP_FILE) {
@@ -153,6 +188,12 @@ void print_status(uint16_t sub_seq) {
       SY_LOG_WARN("Please ensure the time synchronization is correctly set");
     }
     SY_LOG_INFO("Packet Latency AVG: %.3f ms, MAX: %.3f ms, MIN: %.3f ms", avg_latency, max_latency, min_latency);
+    record_info += std::to_string(avg_latency) + "," +
+                   std::to_string(max_latency) + "," + std::to_string(min_latency) + "\n";
+    if (record_log) {
+      log_file << record_info;
+      log_file.flush();
+    }
     histogram(bins);
   }
   frame_number = 0;
@@ -270,6 +311,9 @@ static void shutdown_callback(int sig) {
   force_stop = true;
   print_status(last_sub_seq);
   SY_LOG_INFO("Ctrl-C received, shutting down...");
+  if (record_log) {
+    log_file.close();
+  }
   exit(0);
 }
 
@@ -285,6 +329,7 @@ int main(int argc, char **argv) {
                       "-s, --sniff        sniff packets from interface, requires root privileges\n" +
                       "-t, --timeout      source timeout in seconds (default: -1)\n" +
                       "-b, --bins         latency histogram bins (default: 5)\n" +
+                      "-o, --output-file  output log to file\n" +
                       "-h, --help         help";
   std::string value;
   if (cmd_parser.hasOption("--help", "-h")) {
@@ -338,6 +383,10 @@ int main(int argc, char **argv) {
     }
   }
 
+  if (cmd_parser.hasOption("--output-file", "-o")) {
+    record_log = true;
+  }
+
   if (cmd_parser.hasOption("--use-vlan", "-v")) {
     param.source_param.use_vlan = true;
   }
@@ -349,6 +398,22 @@ int main(int argc, char **argv) {
   seyond::LidarDriver<seyond::LidarPointCloud<seyond::LidarPoint>> driver;
   if (!driver.init(param)) {
     return -1;
+  }
+
+  if (record_log) {
+    std::string file_name = "./packet_monitor_log_";
+    auto now = std::chrono::system_clock::now().time_since_epoch();
+    uint64_t ms = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+    file_name += std::to_string(ms);
+    file_name += ".csv";
+    log_file.open(file_name, std::ios::out);
+    if (!log_file.is_open()) {
+      SY_LOG_ERROR("Failed to open log file: %s", value.c_str());
+      return -1;
+    }
+    std::string record_info_header =
+        "timestamp,avg_points,hz,avg_scan_time(ms),packet_loss_rate,latency_avg(ms),latency_max(ms),latency_min(ms)\n";
+    log_file << record_info_header;
   }
 
   signal(SIGINT, shutdown_callback);
@@ -380,6 +445,9 @@ int main(int argc, char **argv) {
         break;
       }
     }
+  }
+  if (record_log) {
+    log_file.close();
   }
   return 0;
 }

@@ -23,6 +23,12 @@
 - Windows
   - MSVC (VS2019)
 
+- QNX
+  - gcc (7.5.0+)
+
+- MacOS
+  - Apple Clang (14.0.3+)
+
 
 # 依赖的第三方库
 

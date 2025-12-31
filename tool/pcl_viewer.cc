@@ -1,10 +1,31 @@
-/*
- *  Copyright (C) 2025 Seyond Inc.
- *
- *  License: Apache License
- *
- *  $Id$
- */
+/**********************************************************************************************************************
+Copyright (c) 2025 Seyond
+All rights reserved
+
+By downloading, copying, installing or using the software you agree to this license. If you do not agree to this
+license, do not download, install, copy or use the software.
+
+License Agreement
+For Seyond LiDAR SDK Library
+(2-clause BSD License)
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+**********************************************************************************************************************/
 
 #include <pcl/visualization/pcl_visualizer.h>
 #include <pcl/io/pcd_io.h>
@@ -31,7 +52,7 @@ void pclViewerInit() {
   pcl_viewer_->setBackgroundColor(0.0, 0.0, 0.0);
   pcl_viewer_->addCoordinateSystem(0.5);
   pcl_viewer_->initCameraParameters();
-  pcl_viewer_->setCameraPosition(0, 0, -10, 0, -1, 0);
+  pcl_viewer_->setCameraPosition(-3.52271, 0.0559537, 2.78745, 0.452228, -0.0161753, 0.891756);
   pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>());
   pcl_viewer_->addPointCloud<pcl::PointXYZI>(cloud, "seyond");
   pcl_viewer_->setPointCloudRenderingProperties(pcl::visualization::PCL_VISUALIZER_POINT_SIZE, 1, "seyond");
@@ -54,7 +75,8 @@ void processPointCloud() {
       }
       driver.freePointCloud(point_cloud);
       mex_viewer.lock();
-      pcl_viewer_->updatePointCloud<pcl::PointXYZI>(cloud, "seyond");
+      pcl::visualization::PointCloudColorHandlerGenericField<pcl::PointXYZI> point_color_handle(cloud, "intensity");
+      pcl_viewer_->updatePointCloud<pcl::PointXYZI>(cloud, point_color_handle, "seyond");
       mex_viewer.unlock();
     } else if (driver.isSourceExitRecv()) {
       SY_LOG_INFO("Source exit");
@@ -110,7 +132,7 @@ int main(int argc, char **argv) {
     mex_viewer.lock();
     pcl_viewer_->spinOnce();
     mex_viewer.unlock();
-    std::this_thread::sleep_for(std::chrono::milliseconds(90));
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
   }
   exit_flag = true;
   process_thread.join();
