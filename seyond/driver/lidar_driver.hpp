@@ -235,7 +235,8 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
 
   driver_param_ = param;
 
-  if (driver_param_.source_type == SourceType::PCAP_ONLINE) {
+  if (driver_param_.source_type == SourceType::PCAP_ONLINE ||
+      driver_param_.source_type == SourceType::ONLINE_NO_HTTP) {
     // do nothing
   } else if (!driver_param_.source_param.pcap_file.empty()) {
     driver_param_.source_type = SourceType::PCAP_FILE;

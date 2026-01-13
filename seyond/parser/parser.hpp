@@ -72,6 +72,8 @@ class Parser {
   std::shared_ptr<T_PointCloud> point_cloud_;  // accumulated point cloud currently
 
  protected:
+  void checkAndPublishFrame(const uint8_t* packet);
+
   std::function<void()> cb_publish_frame_;
 
 #ifdef ENABLE_TRANSFORM
@@ -84,6 +86,8 @@ class Parser {
   bool is_started_ = false;
   uint64_t cur_idx_;
   std::vector<uint8_t> hv_table_pkt_;  // hv table packet data
+
+  uint16_t sub_frame_count_ = 0;
 };
 
 template <typename T_PointCloud>
@@ -168,6 +172,39 @@ template <typename T_PointCloud>
 void Parser<T_PointCloud>::resetPointCloud() {
   point_cloud_->points.clear();
   is_started_ = false;
+}
+
+template <typename T_PointCloud>
+void Parser<T_PointCloud>::checkAndPublishFrame(const uint8_t* packet) {
+  const CommonPacketHeader* header = reinterpret_cast<const CommonPacketHeader*>(packet);
+  bool is_new_frame = false;
+  if (!is_started_) {
+    point_cloud_->index = header->idx;
+    point_cloud_->timestamp = header->common.ts_start_us / 1e6f;
+    cur_idx_ = header->idx;
+    is_started_ = true;
+    is_new_frame = true;
+  } else if (header->idx != cur_idx_) {
+    cb_publish_frame_();
+    point_cloud_->index = header->idx;
+    point_cloud_->timestamp = header->common.ts_start_us / 1e6f;
+    cur_idx_ = header->idx;
+    is_new_frame = true;
+  }
+
+  if (is_new_frame) {
+    sub_frame_count_ = 1;
+    point_cloud_->is_complete = false;
+    point_cloud_->expected_packets = header->sub_idx + 1;
+    point_cloud_->lossed_packets = point_cloud_->expected_packets - sub_frame_count_;
+  } else {
+    sub_frame_count_++;
+    point_cloud_->expected_packets = header->sub_idx + 1;
+    point_cloud_->lossed_packets = point_cloud_->expected_packets - sub_frame_count_;
+    if (header->is_last_sub_frame == 1 && point_cloud_->lossed_packets == 0) {
+      point_cloud_->is_complete = true;
+    }
+  }
 }
 
 }  // namespace seyond

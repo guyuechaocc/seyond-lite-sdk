@@ -75,9 +75,14 @@ template <typename T_Point>
 class LidarPointCloud {
  public:
   typedef T_Point PointT;
-  uint32_t index = 0;
-  double timestamp = 0.0;
-  uint32_t points_num = 0;
+  uint32_t index = 0;             // frame index, start from 0
+  double timestamp = 0.0;         // timestamp of the frame start time, in seconds, precision up to microseconds
+  uint32_t points_num = 0;        // number of points in this frame
+
+  bool is_complete = false;       // whether the frame is complete or has packet loss
+  uint16_t lossed_packets = 0;    // The number of lost packets before the last received packet
+  uint16_t expected_packets = 0;  // The number of expected packets before the last received packet
+
   std::vector<T_Point> points;
 };
 

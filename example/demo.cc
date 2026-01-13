@@ -93,8 +93,11 @@ int main(int argc, char **argv) {
     if (point_cloud.get() != nullptr) {
       auto start_time = std::chrono::system_clock::now();
 
-      SY_LOG_INFO("index: %u, timestamp: %.6f, points num: %u",
-                  point_cloud->index, point_cloud->timestamp, point_cloud->points_num);
+      SY_LOG_INFO(
+          "index: %u, timestamp: %.6f, points num: %u, is_complete: %s, lossed_packets: %u, expected_packets: %u",
+          point_cloud->index, point_cloud->timestamp, point_cloud->points_num,
+          point_cloud->is_complete ? "true" : "false", point_cloud->lossed_packets, point_cloud->expected_packets);
+
       // TODO(user): Process the point cloud data here
 
       // Ensure the processing time is not too long

@@ -38,6 +38,7 @@ namespace seyond {
 
 enum SourceType {
   ONLINE = 1,
+  ONLINE_NO_HTTP,
   PCAP_FILE,
   PCAP_ONLINE,
   RAW_FILE
@@ -57,6 +58,8 @@ inline std::string sourceTypeToStr(SourceType source_type) {
   switch (source_type) {
     case ONLINE:
       return "ONLINE";
+    case ONLINE_NO_HTTP:
+      return "ONLINE_NO_HTTP";
     case PCAP_FILE:
       return "PCAP_FILE";
     case PCAP_ONLINE:
@@ -270,7 +273,7 @@ struct TransformParam {
 
 struct SourceParam {
   std::string source_ip;
-  uint16_t source_port;
+  uint16_t source_port = 8010;
   uint16_t udp_port = 0;
   uint16_t status_port = 0;
   uint16_t message_port = 0;
@@ -288,8 +291,12 @@ struct SourceParam {
     SY_LOG_INFO("udp_port: %u", udp_port);
     SY_LOG_INFO("status_port: %u", status_port);
     SY_LOG_INFO("message_port: %u", message_port);
-    SY_LOG_INFO("multicast_ip: %s", multicast_ip.c_str());
-    SY_LOG_INFO("host_ip: %s", host_ip.c_str());
+    if (multicast_ip.empty()) {
+      SY_LOG_INFO("dest_ip: %s", host_ip.c_str());
+    } else {
+      SY_LOG_INFO("multicast_ip: %s", multicast_ip.c_str());
+      SY_LOG_INFO("host_ip: %s", host_ip.c_str());
+    }
     SY_LOG_INFO("pcap_file: %s", pcap_file.c_str());
     SY_LOG_INFO("raw_file: %s", raw_file.c_str());
     SY_LOG_INFO("file_loop: %s", file_loop ? "true" : "false");

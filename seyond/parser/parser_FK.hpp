@@ -209,17 +209,7 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
 
   double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
 
-  if (!this->is_started_) {
-    this->point_cloud_->index = pkt->idx;
-    this->point_cloud_->timestamp = current_ts_start_;
-    this->cur_idx_ = pkt->idx;
-    this->is_started_ = true;
-  } else if (pkt->idx != this->cur_idx_) {
-    this->cb_publish_frame_();
-    this->point_cloud_->index = pkt->idx;
-    this->point_cloud_->timestamp = current_ts_start_;
-    this->cur_idx_ = pkt->idx;
-  }
+  this->checkAndPublishFrame(packet);
 
   uint32_t unit_size;
   uint32_t return_number;
@@ -392,17 +382,7 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacketV2(const uint8_t* packet, 
 
   double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
 
-  if (!this->is_started_) {
-    this->point_cloud_->index = pkt->idx;
-    this->point_cloud_->timestamp = current_ts_start_;
-    this->cur_idx_ = pkt->idx;
-    this->is_started_ = true;
-  } else if (pkt->idx != this->cur_idx_) {
-    this->cb_publish_frame_();
-    this->point_cloud_->index = pkt->idx;
-    this->point_cloud_->timestamp = current_ts_start_;
-    this->cur_idx_ = pkt->idx;
-  }
+  this->checkAndPublishFrame(packet);
 
   uint32_t unit_size;
   uint32_t return_number;

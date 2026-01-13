@@ -1,6 +1,12 @@
 # CHANGELOG 
 
-## [v1.0.5x] (unreleased)
+## [v1.0.6x] (unreleased)
+
+### Added
+- Add ONLINE_NO_HTTP source type for simulation mode without HTTP interaction.
+
+
+## [v1.0.6] (2026-01-09)
 
 ### Removed
 - Remove directPushPacket and getStatusInfo api.
@@ -10,13 +16,17 @@
 - Update InnoStatusPacket info.
 
 ### Added
-- Add status packet callback api.
+- Add status packet callback api in LidarDriver.
 - Add LidarFault enum definition.
 - Add doc files.
+- Add get_attribute and set_attribute api in HttpClient.
+- Add is_complete, lossed_packets and expected_packets members in PointCloud structure.
 
 ### Fixed
 - Fix the state update in stop() api.
 - Clear socket kernel buffer when starting receiving packets.
+- Update host_ip info printing in DriverParam.
+
 
 ## [v1.0.5] (2025-12-19)
 

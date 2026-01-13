@@ -61,6 +61,9 @@ class SourceFactory {
       case ONLINE:
         source_ptr = std::make_shared<SocketSource>(param);
         break;
+      case ONLINE_NO_HTTP:
+        source_ptr = std::make_shared<SocketSource>(param);
+        break;
       case PCAP_FILE:
         source_ptr = std::make_shared<PcapSource>(param);
         break;

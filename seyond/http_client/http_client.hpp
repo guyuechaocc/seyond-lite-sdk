@@ -42,7 +42,6 @@ class HttpClient {
  public:
   explicit HttpClient(const SourceParam& param);
 
-  bool init();
   ~HttpClient() = default;
 
   bool get_pcs_enabled(int32_t& pcs_enabled);
@@ -52,6 +51,7 @@ class HttpClient {
   bool get_lidar_version(LidarVersion& lidar_version);
   bool get_reflectance_mode(InnoReflectanceMode& reflectance_mode);
   bool get_return_mode(InnoMultipleReturnMode& return_mode);
+  bool get_attribute(const std::string& attribute_name, std::string& attribute_value);
 
 
   bool set_lidar_reboot();
@@ -59,6 +59,7 @@ class HttpClient {
   bool set_reflectance_mode(InnoReflectanceMode reflectance_mode);
   bool set_return_mode(InnoMultipleReturnMode return_mode);
   bool set_falcon_ring_id_table(int32_t falcon_ring_id_table);
+  bool set_attribute(const std::string& attribute_name, const std::string& attribute_value);
 
 
 
@@ -116,7 +117,7 @@ inline bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_p
       status_port = std::stoi(result[1]);
       message_port = std::stoi(result[2]);
       multicast_ip = "";
-      host_ip = result[4];
+      host_ip = result[4];   // is dest ip
       if (result[3] == "eth0") {
         // broadcast address
       } else {
@@ -211,6 +212,16 @@ inline bool HttpClient::get_return_mode(InnoMultipleReturnMode& return_mode) {
   return false;
 }
 
+inline bool HttpClient::get_attribute(const std::string& attribute_name, std::string& attribute_value) {
+  std::string url = "/command/?get_" + attribute_name;
+  auto res = client_.Get(url.c_str());
+  if (res && res->status == 200) {
+    attribute_value = std::string(res->body.begin(), res->body.end());
+    return true;
+  }
+  return false;
+}
+
 inline bool HttpClient::set_lidar_reboot() {
   auto res = client_.Get("/command/?set_reboot=1");
   if (res && res->status == 200) {
@@ -263,6 +274,14 @@ inline bool HttpClient::set_falcon_ring_id_table(int32_t falcon_ring_id_table) {
   return false;
 }
 
+inline bool HttpClient::set_attribute(const std::string& attribute_name, const std::string& attribute_value) {
+  std::string url = "/command/?set_" + attribute_name + "=" + attribute_value;
+  auto res = client_.Get(url.c_str());
+  if (res && res->status == 200) {
+    return true;
+  }
+  return false;
+}
 
 inline bool HttpClient::get_value_from_response(const std::string& response, const std::string start_key,
                                      const std::string end_key, std::string& value) {
