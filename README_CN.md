@@ -12,6 +12,8 @@
 - Falcon-K2
 - Robin-W
 - Robin-E1X
+- Robin-E2X
+- Hummingbird-D1
 
 # 支持的操作系统
 

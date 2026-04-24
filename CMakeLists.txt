@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(seyond VERSION 1.0.0 LANGUAGES CXX)
+project(seyond VERSION 1.0.7 LANGUAGES CXX)
 
 option(BUILD_DEMO "Build demo" ON)
 option(BUILD_TOOL "Build tool" ON)
@@ -10,6 +10,7 @@ option(ENABLE_PCAP_SOURCE "Enable pcap input" OFF)
 option(ENABLE_TRANSFORM "Enable transform" OFF)
 option(ENABLE_CRC_CHECK "Enable CRC check" ON)
 option(ENABLE_CRC_HW "Enable CRC hardware acceleration" ON)
+option(ENABLE_CUDA "Enable CUDA support" OFF)
 
 
 set(CMAKE_CXX_STANDARD 14)
@@ -61,13 +62,13 @@ if(ENABLE_CRC_CHECK)
     if(MSVC)
       add_definitions(-DHAVE_SSE42)
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64" OR CROSS_COMPILE_ARCH STREQUAL "aarch64")
-      add_definitions(-DHAVE_ARM_CRC)
       message("enabling ARMv8-A CRC hardware acceleration.")
-      set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8-a+crc -mtune=cortex-a53")
+      add_definitions(-DHAVE_ARM_CRC)
+      add_compile_options(-march=armv8-a+crc -mtune=cortex-a53)
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64")
       message("enabling SSE4.2 for CRC hardware acceleration.")
       add_definitions(-DHAVE_SSE42)
-      set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
+      add_compile_options(-msse4.2)
     else()
       message("Unsupported architecture for CRC hardware acceleration.")
     endif()
@@ -78,6 +79,28 @@ endif()
 include_directories(
   ${CMAKE_SOURCE_DIR}
 )
+
+if(ENABLE_CUDA)
+  enable_language(CUDA)
+  add_definitions(-DENABLE_CUDA)
+  find_package(CUDAToolkit REQUIRED)
+  list(APPEND EXTERNAL_LIBS CUDA::cudart)
+  if (NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES 70)
+  endif()
+  set(CMAKE_CUDA_STANDARD 14)
+  set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+  set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} -O3")
+  set(CPP_EXE_FILES
+      example/demo.cc
+      tool/pcd_saver.cc
+      tool/raw_recorder.cc
+      tool/packet_monitor.cc
+      tool/pcl_viewer.cc
+      tool/pcl_pcd_saver.cc
+  )
+  set_source_files_properties(${CPP_EXE_FILES} PROPERTIES LANGUAGE CUDA)
+endif()
 
 if(BUILD_DEMO)
   add_executable(demo

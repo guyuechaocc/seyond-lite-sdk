@@ -33,6 +33,14 @@ pcl_tool:
 	cd build && cmake .. -DCMAKE_BUILD_TYPE=Debug -DBUILD_PCL_TOOL=ON && make -j$(JOBS)
 	rm -rf build
 
+cuda:
+	@$(eval JOBS := $(shell echo $(MAKEFLAGS) | grep -o '\-j[[:digit:]]\+' | sed 's/-j//'))
+	@$(if $(JOBS), , $(eval JOBS := 4))
+	@$(eval MAKEFLAGS = "")
+	mkdir -p build
+	cd build && cmake .. -DCMAKE_BUILD_TYPE=Release -DENABLE_CUDA=ON && make -j$(JOBS)
+	rm -rf build
+
 arm_cross:
 	@$(eval JOBS := $(shell echo $(MAKEFLAGS) | grep -o '\-j[[:digit:]]\+' | sed 's/-j//'))
 	@$(if $(JOBS), , $(eval JOBS := 4))

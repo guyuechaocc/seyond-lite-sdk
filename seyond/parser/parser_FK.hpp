@@ -172,7 +172,6 @@ class FalconKParser : public Parser<T_PointCloud> {
  private:
   void initCorrections();
   void calculateAngles(const InnoBlockHeader& block_header);
-  void decodeInnoDataPacketV2(const uint8_t* packet, size_t size);
 
   InnoBlockAngles angles[FKChannelNumber];
   int16_t v_angle_offset_[FKChannelNumber];
@@ -202,9 +201,9 @@ template <typename T_PointCloud>
 void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t size) {
   const FKDataPacket* pkt = reinterpret_cast<const FKDataPacket*>(packet);
 
+  uint32_t v2_offset = 0;
   if (pkt->item_number * pkt->item_size + sizeof(FKDataPacketV2) == size) {
-    decodeInnoDataPacketV2(packet, size);
-    return;
+    v2_offset = sizeof(FKDataPacketV2) - sizeof(FKDataPacket);
   }
 
   double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
@@ -232,7 +231,7 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
 
   // Falcon K
   const InnoBlock *block =
-      reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(FKDataPacket));
+      reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(FKDataPacket) + v2_offset);
   for (uint32_t i = 0; i < pkt->item_number;
        i++, block = reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(block) + unit_size)) {
     // get angles
@@ -371,126 +370,6 @@ void FalconKParser<T_PointCloud>::initCorrections() {
           k_max[xz] = std::max(k_max[xz], k);
           k_min[xz] = std::min(k_min[xz], k);
         }
-      }
-    }
-  }
-}
-
-template <typename T_PointCloud>
-void FalconKParser<T_PointCloud>::decodeInnoDataPacketV2(const uint8_t* packet, size_t size) {
-  const FKDataPacketV2* pkt = reinterpret_cast<const FKDataPacketV2*>(packet);
-
-  double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
-
-  this->checkAndPublishFrame(packet);
-
-  uint32_t unit_size;
-  uint32_t return_number;
-
-  switch (pkt->multi_return_mode) {
-    case INNO_MULTIPLE_RETURN_MODE_SINGLE:
-      unit_size = 33;  // sizeof(InnoBlock1);
-      return_number = 1;
-      break;
-    case INNO_MULTIPLE_RETURN_MODE_2_STRONGEST:
-    case INNO_MULTIPLE_RETURN_MODE_2_STRONGEST_FURTHEST:
-      unit_size = 49;  // sizeof(InnoBlock2);
-      return_number = 2;
-      break;
-    default:
-      unit_size = 33;
-      return_number = 1;
-      break;
-  }
-
-  // Falcon K
-  const InnoBlock *block =
-      reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(FKDataPacketV2));
-  for (uint32_t i = 0; i < pkt->item_number;
-       i++, block = reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(block) + unit_size)) {
-    // get angles
-    calculateAngles(block->header);
-
-
-    int32_t roi = block->header.in_roi == 3 ? (1 << 2) : 0;
-    for (uint32_t ch = 0; ch < FKChannelNumber; ch++) {
-      for (uint32_t m = 0; m < return_number; m++) {
-        const InnoChannelPoint &pt = block->points[ch + (m << kInnoChannelNumberBit)];
-
-        // no echo
-        if (pt.radius == 0) {
-          continue;
-        }
-
-        float x;
-        float y;
-        float z;
-        float h_angle;
-        float v_angle;
-
-        h_angle = static_cast<double>(angles[ch].h_angle) / kInnoAngleUnitPerDegree;
-        v_angle = static_cast<double>(angles[ch].v_angle) / kInnoAngleUnitPerDegree;
-        double distance = pt.radius * kMeterPerInnoDistanceUnit200;
-        double t;
-        if (angles[ch].v_angle >= 0) {
-          t = distance * this->math_tables_.cos(angles[ch].v_angle);
-          x = distance * this->math_tables_.sin(angles[ch].v_angle);
-        } else {
-          t = distance * this->math_tables_.cos(-angles[ch].v_angle);
-          x = -distance * this->math_tables_.sin(-angles[ch].v_angle);
-        }
-        if (angles[ch].h_angle >= 0) {
-          y = t * this->math_tables_.sin(angles[ch].h_angle);
-          z = t * this->math_tables_.cos(angles[ch].h_angle);
-        } else {
-          y = -t * this->math_tables_.sin(-angles[ch].h_angle);
-          z = t * this->math_tables_.cos(-angles[ch].h_angle);
-        }
-
-        // falcon nps adjustment
-        if (pt.radius > 0) {
-          uint32_t v = angles[ch].v_angle / 512;
-          uint32_t h = angles[ch].h_angle / 512;
-          v += kVTableEffeHalfSize;
-          h += kHTableEffeHalfSize;
-          // avoid index out-of-bound
-          v = v & (kVTableSize - 1);
-          h = h & (kHTableSize - 1);
-          int8_t *addr_x = &nps_adjustment_[v][h][ch][0];
-          int8_t *addr_z = addr_x + 1;
-          double x_adj = *addr_x * 0.0025;  // kAdjustmentUnitInMeter_;
-          double z_adj = *addr_z * 0.0025;  // kAdjustmentUnitInMeter_;
-
-          x += x_adj;
-          z += z_adj;
-        }
-
-        this->transformPoint(x, y, z);
-        typename T_PointCloud::PointT point;
-        setX(point, x);
-        setY(point, y);
-        setZ(point, z);
-        setHAngle(point, h_angle);
-        setVAngle(point, v_angle);
-        setRadius(point, distance);
-        setIntensity(point, pt.refl);
-        setRing(point, block->header.scan_id);
-        setScanId(point, block->header.scan_id);
-        if (ring_id_table_inited_) {
-          uint16_t rid = ring_id_table_[pkt->scanner_direction][block->header.scan_id][ch];
-          setRing(point, rid);
-          setScanId(point, rid);
-        }
-        setScanIdx(point, block->header.scan_idx);
-        setFacet(point, block->header.facet);
-        setChannel(point, ch);
-        setInRoi(point, roi);
-        setElongation(point, pt.elongation);
-        setIs2ndReturn(point, pt.is_2nd_return);
-        setMultiReturn(point, m);
-        setConfidenceLevel(point, pkt->confidence_level);
-        setTimestamp(point, block->header.ts_10us / 1e5 + current_ts_start_);
-        this->point_cloud_->points.emplace_back(point);
       }
     }
   }

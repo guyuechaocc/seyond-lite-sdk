@@ -47,7 +47,7 @@ seyond::DriverParam param;
 uint32_t frame_number = 0;
 uint64_t expected_idx = 0;
 uint32_t packet_count = 0;
-uint32_t window_size = 30;
+int32_t window_size = 30;
 double latency_total = 0.0;
 double max_latency = 0.0;
 double min_latency = (std::numeric_limits<double>::max)();
@@ -302,7 +302,7 @@ void quality_monitor(const uint8_t* buf, size_t size) {
     min_latency = latency;
   }
 
-  if (frame_number == window_size) {
+  if (static_cast<int32_t>(frame_number) == window_size) {
     print_status(sub_seq);
   }
 }
@@ -349,9 +349,9 @@ int main(int argc, char **argv) {
   if (cmd_parser.getOptionValue("--window-size", "-w", value)) {
     int32_t tmp_window_size = std::stoi(value);
     if (tmp_window_size <= 0) {
-      window_size = (std::numeric_limits<uint32_t>::max)();
+      window_size = (std::numeric_limits<int32_t>::max)();
     } else {
-      window_size = static_cast<uint32_t>(tmp_window_size);
+      window_size = tmp_window_size;
     }
   }
   if (cmd_parser.getOptionValue("--pcap-file", "-f", value)) {

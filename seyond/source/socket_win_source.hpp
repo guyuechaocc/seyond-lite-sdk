@@ -278,7 +278,7 @@ inline void SocketSource::recvPacket(uint32_t index, bool check_type) {
         if (header->version.magic_number != kInnoMagicNumberDataPacket &&
             header->version.magic_number != kInnoMagicNumberStatusPacket) {
           SY_LOG_ERROR("Magic number error: %u", header->version.magic_number);
-        } else if (n != static_cast<int>(header->size)) {
+        } else if (n < static_cast<int>(header->size)) {
           SY_LOG_ERROR("Size mismatch: %d, expected %u", n, header->size);
 #ifdef ENABLE_CRC_CHECK
         } else if (!CRC::crc32c_check_header(header)) {

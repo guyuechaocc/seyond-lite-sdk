@@ -1,10 +1,19 @@
 # CHANGELOG 
 
-## [v1.0.6x] (unreleased)
+## [v1.0.7] (2026-04-24)
 
 ### Added
+- Add Cuda support.
 - Add ONLINE_NO_HTTP source type for simulation mode without HTTP interaction.
 
+### Fixed
+- Fix PcapOnlineSource Segmentation Fault issue when initialization fails.
+
+### Changed
+- Adapt packet size validation to support UDP packets with padding for consistent packet sizes.
+- Update FK parser, delete decodeInnoDataPacketV2 function.
+- Update RE2X HVtable name.
+- Update README files.
 
 ## [v1.0.6] (2026-01-09)
 

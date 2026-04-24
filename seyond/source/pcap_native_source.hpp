@@ -409,7 +409,7 @@ inline void PcapSource::splitRawFile(bool check_type) {
     if (header->version.magic_number != kInnoMagicNumberDataPacket &&
         header->version.magic_number != kInnoMagicNumberStatusPacket) {
       SY_LOG_INFO("Magic number error: 0x%x", header->version.magic_number);
-    } else if (header->size != pkt->dataSize()) {
+    } else if (header->size > pkt->dataSize()) {
       SY_LOG_ERROR("Size mismatch: %zu, expected %u", pkt->dataSize(), header->size);
 #ifdef ENABLE_CRC_CHECK
     } else if (!CRC::crc32c_check_header(header)) {

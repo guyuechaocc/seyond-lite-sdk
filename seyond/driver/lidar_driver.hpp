@@ -41,11 +41,16 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <seyond/utils/sync_queue.hpp>
 #include <seyond/utils/priority_queue.hpp>
 
+#ifdef ENABLE_CUDA
+#include <seyond/parser_cuda/cuda_parser.hpp>
+#include <seyond/parser_cuda/cuda_parser_factory.hpp>
+#else
 #include <seyond/parser/parser.hpp>
+#include <seyond/parser/parser_factory.hpp>
+#endif
 
 #include <seyond/log/log.hpp>
 #include <seyond/utils/crc.hpp>
-#include <seyond/parser/parser_factory.hpp>
 #include <seyond/source/source_factory.hpp>
 #include <seyond/msg/point_types.hpp>
 #include <seyond/http_client/http_client.hpp>
@@ -91,7 +96,13 @@ class LidarDriver {
 
   std::shared_ptr<HttpClient> http_client_ptr_;
   std::shared_ptr<Source> source_ptr_;
+
+#ifdef ENABLE_CUDA
+  std::shared_ptr<CudaParser<T_PointCloud>> parser_ptr_;
+#else
   std::shared_ptr<Parser<T_PointCloud>> parser_ptr_;
+#endif
+
   SyncQueue<std::shared_ptr<Buffer>> free_pkt_queue_;
   SyncQueue<std::shared_ptr<Buffer>> pkt_queue_;
   SyncQueue<std::shared_ptr<T_PointCloud>> free_cloud_queue_;
@@ -292,7 +303,13 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
   }
 
   // parser
+#ifdef ENABLE_CUDA
+  SY_LOG_INFO("Initialize CUDA parser");
+  parser_ptr_ = CudaParserFactory<T_PointCloud>::createCudaParser(driver_param_.lidar_type, driver_param_.parser_param);
+#else
   parser_ptr_ = ParserFactory<T_PointCloud>::createParser(driver_param_.lidar_type, driver_param_.parser_param);
+#endif
+
   if (parser_ptr_.get() == nullptr) {
     SY_LOG_ERROR("Failed to create parser for lidar type: %s",
                  lidarTypeToStr(driver_param_.lidar_type).c_str());
@@ -397,7 +414,9 @@ void LidarDriver<T_PointCloud>::packetPut(std::shared_ptr<Buffer> pkt, bool pref
         std::unique_lock<std::mutex> lock(pkt_wait_mutex_);
         pkt_wait_cv_.wait(lock, [this]() { return is_waiting_for_packet_; });
       }
-
+#ifdef ENABLE_CUDA
+      parser_ptr_->cudaDecodePacketData();
+#endif
       publishFrame();
       source_exit_status_ = true;
     } else if (pkt->statusCode() == ProducerStatus::PRODUCER_STATUS_FILE_REPEAT) {

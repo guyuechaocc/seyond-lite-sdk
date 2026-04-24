@@ -340,9 +340,9 @@ void RE2XParser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) 
   this->hv_table_pkt_.resize(size);
   std::memcpy(this->hv_table_pkt_.data(), table, size);
 
-  using RELiteAnglehvTable =
+  using RE2XAnglehvTable =
       InnoBlockAngles(&)[kPolygonMaxFacets][kPolygonTableSize][RE2MaxSetNumber][kMaxReceiverInSet];
-  RELiteAnglehvTable temp_table = reinterpret_cast<RELiteAnglehvTable>(
+  RE2XAnglehvTable temp_table = reinterpret_cast<RE2XAnglehvTable>(
       *const_cast<uint8_t *>(table + sizeof(RE2DataPacket) + sizeof(InnoAngleHVTableHeader)));
 
   for (int i = 0; i < kPolygonMaxFacets; i++) {

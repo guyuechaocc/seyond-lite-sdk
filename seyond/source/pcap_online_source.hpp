@@ -52,7 +52,7 @@ class PcapOnlineSource : public Source {
   void getItemType(uint32_t& item_type) override;
 
  private:
-  void initDevice(std::string dev_name);
+  bool initDevice(std::string dev_name);
   bool findDevice();
   void pcapLoop(bool check_type = false);
   static void packetHandler(u_char* user, const struct pcap_pkthdr* pkthdr, const u_char* packet);
@@ -100,7 +100,9 @@ inline bool PcapOnlineSource::init() {
     return false;
   }
 
-  initDevice(device_name_);
+  if (!initDevice(device_name_)) {
+    return false;
+  }
 
 
   init_flag_ = true;
@@ -150,24 +152,25 @@ inline void PcapOnlineSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-inline void PcapOnlineSource::initDevice(std::string dev_name) {
+inline bool PcapOnlineSource::initDevice(std::string dev_name) {
   char errbuf[PCAP_ERRBUF_SIZE];
   pcap_ = pcap_open_live(dev_name.c_str(), BUFSIZ, 0, 1000, errbuf);
   if (pcap_ == nullptr) {
     SY_LOG_ERROR("Failed to open interface %s: %s",
                  dev_name.c_str(), errbuf);
-    return;
+    return false;
   }
 
   if (pcap_compile(pcap_, &filter_, pcap_filter_str_.c_str(), 0, PCAP_NETMASK_UNKNOWN) == -1) {
     SY_LOG_ERROR("Failed to compile pcap filter: %s", pcap_filter_str_.c_str());
-    return;
+    return false;
   }
 
   if (pcap_setfilter(pcap_, &filter_) == -1) {
     SY_LOG_ERROR("Failed to set pcap filter: %s", pcap_filter_str_.c_str());
-    return;
+    return false;
   }
+  return true;
 }
 
 inline bool PcapOnlineSource::findDevice() {
@@ -189,7 +192,9 @@ inline bool PcapOnlineSource::findDevice() {
       current_dev_ = dev;
       SY_LOG_INFO("Trying to open device: %s", dev->name);
       device_name_ = dev->name;
-      initDevice(device_name_);
+      if (!initDevice(device_name_)) {
+        continue;
+      }
       std::thread check_thread([this]() {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         if (!device_found_) {
@@ -222,7 +227,8 @@ inline bool PcapOnlineSource::findDevice() {
   return true;
 }
 
-inline void PcapOnlineSource::packetHandler(u_char* user, const struct pcap_pkthdr* pcap_header, const u_char* pcap_data) {
+inline void PcapOnlineSource::packetHandler(u_char* user, const struct pcap_pkthdr* pcap_header,
+                                            const u_char* pcap_data) {
   if (user == nullptr) {
     return;
   }
@@ -333,7 +339,7 @@ inline void PcapOnlineSource::parsePacket(const struct pcap_pkthdr* pcap_header,
   InnoCommonHeader* header = reinterpret_cast<InnoCommonHeader*>(pkt->buf());
   if (header->version.magic_number != kInnoMagicNumberDataPacket &&
       header->version.magic_number != kInnoMagicNumberStatusPacket) {
-  } else if (header->size != pkt->dataSize()) {
+  } else if (header->size > pkt->dataSize()) {
     SY_LOG_ERROR("Size mismatch: %zu, expected %u", pkt->dataSize(), header->size);
 #ifdef ENABLE_CRC_CHECK
   } else if (!CRC::crc32c_check_header(header)) {

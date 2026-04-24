@@ -97,6 +97,7 @@ PYBIND11_MODULE(seyond_driver, m) {
     // Enums
     py::enum_<seyond::SourceType>(m, "SourceType")
         .value("ONLINE", seyond::SourceType::ONLINE)
+        .value("ONLINE_NO_HTTP", seyond::SourceType::ONLINE_NO_HTTP)
         .value("PCAP_FILE", seyond::SourceType::PCAP_FILE)
         .value("PCAP_ONLINE", seyond::SourceType::PCAP_ONLINE)
         .value("RAW_FILE", seyond::SourceType::RAW_FILE)
