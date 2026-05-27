@@ -37,6 +37,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 namespace seyond {
 
 enum SourceType {
+  UNKNOWN_SOURCE = 0,
   ONLINE = 1,
   ONLINE_NO_HTTP,
   PCAP_FILE,
@@ -67,12 +68,12 @@ inline std::string sourceTypeToStr(SourceType source_type) {
     case RAW_FILE:
       return "RAW_FILE";
     default:
-      return "UNKNOWN";
+      return "UNKNOWN_SOURCE";
   }
 }
 
 enum LidarType {
-  UNKNOWN = 0,
+  UNKNOWN_LIDAR = 0,
   FALCON_K,
   ROBIN_W_GENERIC,
   ROBIN_E_LITE,
@@ -233,7 +234,7 @@ inline LidarType itemToLidarType(uint32_t item_type) {
     return HUMMINGBIRD_D1;
   }
 
-  return UNKNOWN;
+  return UNKNOWN_LIDAR;
 }
 
 inline std::string lidarTypeToStr(LidarType lidar_type) {
@@ -249,7 +250,7 @@ inline std::string lidarTypeToStr(LidarType lidar_type) {
     case HUMMINGBIRD_D1:
       return "Hummingbird_D1";
     default:
-      return "UNKNOWN";
+      return "UNKNOWN_LIDAR";
   }
 }
 
@@ -272,15 +273,15 @@ struct TransformParam {
 };
 
 struct SourceParam {
-  std::string source_ip;
+  std::string source_ip = "";
   uint16_t source_port = 8010;
   uint16_t udp_port = 0;
   uint16_t status_port = 0;
   uint16_t message_port = 0;
-  std::string multicast_ip;
-  std::string host_ip;
-  std::string pcap_file;
-  std::string raw_file;
+  std::string multicast_ip = "";
+  std::string host_ip = "";
+  std::string pcap_file = "";
+  std::string raw_file = "";
   bool file_loop = true;
   bool speed_control = true;
   bool use_vlan = false;
@@ -305,7 +306,7 @@ struct SourceParam {
 };
 
 struct ParserParam {
-  std::string hv_table_file;
+  std::string hv_table_file = "";
   int32_t coordinate_system = 1;
   TransformParam transform_param;
 
@@ -316,12 +317,28 @@ struct ParserParam {
   }
 };
 
+struct DriverConfig {
+  uint32_t packet_pool_max = 1000;
+  uint32_t point_cloud_pool_max = 100;
+  uint32_t point_cloud_reserve_size = 200000;
+  uint32_t http_request_retry_times = 1;
+  bool enable_message_callback = false;
+
+  void print() const {
+    SY_LOG_INFO("packet_pool_max: %u", packet_pool_max);
+    SY_LOG_INFO("point_cloud_pool_max: %u", point_cloud_pool_max);
+    SY_LOG_INFO("point_cloud_reserve_size: %u", point_cloud_reserve_size);
+    SY_LOG_INFO("http_request_retry_times: %u", http_request_retry_times);
+    SY_LOG_INFO("enable_message_callback: %s", enable_message_callback ? "true" : "false");
+  }
+};
+
 struct DriverParam {
-  SourceType source_type;
-  LidarType lidar_type;
+  SourceType source_type = UNKNOWN_SOURCE;
+  LidarType lidar_type = UNKNOWN_LIDAR;
   SourceParam source_param;
   ParserParam parser_param;
-  bool enable_message_callback = false;
+  DriverConfig config;
 
   void print() const {
     SY_LOG_INFO("------------------------------------------------------");
@@ -332,6 +349,7 @@ struct DriverParam {
     SY_LOG_INFO("lidar_type: %s", lidarTypeToStr(lidar_type).c_str());
     source_param.print();
     parser_param.print();
+    config.print();
     SY_LOG_INFO("------------------------------------------------------");
   }
 };

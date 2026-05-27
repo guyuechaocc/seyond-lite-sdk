@@ -112,9 +112,9 @@ class LidarDriver {
   std::function<void(const InnoStatusPacket& status_packet)> status_pkt_cb_;
 
   std::thread handle_thread_;
-  bool to_exit_handle_;
-  bool init_flag_;
-  bool start_flag_;
+  std::atomic<bool> to_exit_handle_;
+  std::atomic<bool> init_flag_;
+  std::atomic<bool> start_flag_;
 
   bool source_exit_status_;
 
@@ -122,6 +122,7 @@ class LidarDriver {
   bool is_first_packet_;
   uint64_t expected_idx_;
   uint16_t expected_sub_idx_;
+  int32_t misorder_count_ = 0;
 
   std::condition_variable pkt_wait_cv_;
   std::mutex pkt_wait_mutex_;
@@ -156,7 +157,6 @@ void LidarDriver<T_PointCloud>::freePointCloud(std::shared_ptr<T_PointCloud> clo
     return;
   }
   cloud->points.clear();
-  cloud->points_num = 0;
   free_cloud_queue_.push(cloud);
 }
 
@@ -187,7 +187,7 @@ bool LidarDriver<T_PointCloud>::recordHVTable(std::vector<uint8_t>& file_content
   }
 
   if (http_client_ptr_) {
-    if (http_client_ptr_->get_hv_table(anglehv_table)) {
+    if (http_client_ptr_->getAngleHVTable(anglehv_table)) {
       if (anglehv_table.size() < sizeof(InnoCommonHeader)) {
         SY_LOG_ERROR("HV table size(%zu) is too small", anglehv_table.size());
         return false;
@@ -216,7 +216,6 @@ template <typename T_PointCloud>
 void LidarDriver<T_PointCloud>::publishFrame() {
   std::shared_ptr<T_PointCloud> cloud = parser_ptr_->point_cloud_;
   if (cloud->points.size() > 0) {
-    cloud->points_num = static_cast<uint32_t>(cloud->points.size());
     pointCloudPut(cloud);
     parser_ptr_->point_cloud_ = pointCloudGet();
   }
@@ -230,12 +229,12 @@ bool LidarDriver<T_PointCloud>::getParamsFromServer(DriverParam &param) {
   SY_LOG_INFO("Get lidar info from server(%s:%d)",
               param.source_param.source_ip.c_str(), param.source_param.source_port);
   if (http_client_ptr_.get() == nullptr) {
-    http_client_ptr_ = std::make_shared<HttpClient>(param.source_param);
+    http_client_ptr_ = std::make_shared<HttpClient>(param);
   }
 
-  return http_client_ptr_->get_udp_ports_ip(param.source_param.udp_port, param.source_param.status_port,
-                                            param.source_param.message_port, param.source_param.multicast_ip,
-                                            param.source_param.host_ip);
+  return http_client_ptr_->getUdpConfig(param.source_param.udp_port, param.source_param.status_port,
+                                        param.source_param.message_port, param.source_param.multicast_ip,
+                                        param.source_param.host_ip);
 }
 
 template <typename T_PointCloud>
@@ -260,7 +259,7 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
   // http client
   if (isOnlineSource(driver_param_.source_type)) {
     if (http_client_ptr_.get() == nullptr) {
-      http_client_ptr_ = std::make_shared<HttpClient>(driver_param_.source_param);
+      http_client_ptr_ = std::make_shared<HttpClient>(driver_param_);
     }
     if (!getParamsFromServer(driver_param_)) {
       SY_LOG_ERROR("Failed to get params from server(%s:%d)",
@@ -268,7 +267,7 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
       return false;
     }
     int32_t pcs_enabled = 0;
-    if (http_client_ptr_->get_pcs_enabled(pcs_enabled)) {
+    if (http_client_ptr_->getPcsStatus(pcs_enabled)) {
       if (pcs_enabled == 0) {
         SY_LOG_WARN("PCS is not enabled on lidar(%s), please enable it", driver_param_.source_param.source_ip.c_str());
       }
@@ -299,7 +298,7 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
   param = driver_param_;  // update param
 
   if (driver_param_.lidar_type == LidarType::FALCON_K && http_client_ptr_) {
-    http_client_ptr_->set_falcon_ring_id_table(1);
+    http_client_ptr_->setFalconRingIdTableSend(1);
   }
 
   // parser
@@ -405,8 +404,6 @@ std::shared_ptr<Buffer> LidarDriver<T_PointCloud>::packetGet(size_t size) {
 
 template <typename T_PointCloud>
 void LidarDriver<T_PointCloud>::packetPut(std::shared_ptr<Buffer> pkt, bool prefer) {
-  constexpr static int PACKET_POOL_MAX = 1024;
-
   if (!prefer) {
     if (pkt->statusCode() == ProducerStatus::PRODUCER_STATUS_EXIT) {
       // wait for all packets to be processed
@@ -494,14 +491,13 @@ void LidarDriver<T_PointCloud>::packetPut(std::shared_ptr<Buffer> pkt, bool pref
         pkt_buf.idx > expected_idx_) {
       misorder_queue_.push(pkt_buf);
     } else {
-      SY_LOG_WARN("Misorder packet, idx: %u, sub_idx: %u, expected idx: %u, expected sub_idx: %u",
+      SY_LOG_WARN("Misorder packet, idx: %" PRIu64 ", sub_idx: %u, expected idx: %" PRIu64 ", expected sub_idx: %u",
                   pkt_buf.idx, pkt_buf.sub_idx, expected_idx_, expected_sub_idx_);
       if (pkt_buf.idx + 3 < expected_idx_) {
-        static int32_t count = 0;
-        count += 1;
-        if (count > 5) {
+        misorder_count_ += 1;
+        if (misorder_count_ > 5) {
           SY_LOG_ERROR("Lidar may be rebooted, reset the index");
-          count = 0;
+          misorder_count_ = 0;
           is_first_packet_ = true;
           misorder_queue_.clear();
         }
@@ -521,7 +517,7 @@ void LidarDriver<T_PointCloud>::packetPut(std::shared_ptr<Buffer> pkt, bool pref
 
 
   size_t sz = pkt_queue_.size();
-  if (sz > PACKET_POOL_MAX) {
+  if (sz > driver_param_.config.packet_pool_max) {
     if (isOnlineSource(driver_param_.source_type)) {
       SY_LOG_ERROR("Packet pool is full, clear the pool");
       pkt_queue_.clear();
@@ -539,19 +535,19 @@ std::shared_ptr<T_PointCloud> LidarDriver<T_PointCloud>::pointCloudGet() {
     return cloud;
   }
 
-  return std::make_shared<T_PointCloud>();
+  std::shared_ptr<T_PointCloud> new_cloud = std::make_shared<T_PointCloud>();
+  new_cloud->points.reserve(driver_param_.config.point_cloud_reserve_size);
+  return new_cloud;
 }
 
 template <typename T_PointCloud>
 void LidarDriver<T_PointCloud>::pointCloudPut(std::shared_ptr<T_PointCloud> cloud) {
-  constexpr static int POINT_CLOUD_POOL_MAX = 100;
-
   if (cloud.get() == nullptr) {
     return;
   }
 
   size_t sz = point_cloud_queue_.push(cloud);
-  if (sz > POINT_CLOUD_POOL_MAX) {
+  if (sz > driver_param_.config.point_cloud_pool_max) {
     if (isOnlineSource(driver_param_.source_type)) {
       SY_LOG_ERROR("Point cloud pool is full, clear the pool");
       point_cloud_queue_.clear();
@@ -628,7 +624,7 @@ void LidarDriver<T_PointCloud>::processMessagePacket(std::shared_ptr<Buffer> pkt
     }
   }
 
-  if (!driver_param_.enable_message_callback) {
+  if (!driver_param_.config.enable_message_callback) {
     return;
   }
 

@@ -93,6 +93,7 @@ typedef struct {
   uint8_t minor_version;
   uint16_t fw_sequence;
 } InnoCommonVersion;
+static_assert(sizeof(InnoCommonVersion) == 6, "InnoCommonVersion size mismatch");
 
 typedef struct {
   /* 6 bytes */
@@ -115,15 +116,18 @@ typedef struct {
   uint8_t lidar_mode;        /* enum InnoLidarMode    */
   uint8_t lidar_status;      /* enum InnoLidarStatus  */
 } InnoCommonHeader;
+static_assert(sizeof(InnoCommonHeader) == 26, "InnoCommonHeader size mismatch");
 
 typedef struct {
   uint64_t faults;           /* fid id 0-63 */
   uint32_t extended_faults;  /* fid id 64-95 */
 } InnoStatusInFaults;
+static_assert(sizeof(InnoStatusInFaults) == 12, "InnoStatusInFaults size mismatch");
 
 typedef struct {
   uint32_t faults;           /* fid id 96-127 */
 } InnoStatusExFaults;
+static_assert(sizeof(InnoStatusExFaults) == 4, "InnoStatusExFaults size mismatch");
 
 /* 320 bytes InnoStatusCounters */
 typedef struct {
@@ -161,6 +165,7 @@ typedef struct {
   uint32_t lifelong_uptime;
   uint32_t reserved[18];
 } InnoStatusCounters;
+static_assert(sizeof(InnoStatusCounters) == 320, "InnoStatusCounters size mismatch");
 
 /* 192 bytes InnoStatusSensorReadings */
 typedef struct {
@@ -208,6 +213,7 @@ typedef struct {
   uint64_t imu_ts_nsec;
   uint16_t reserved[16];
 } InnoStatusSensorReadings;
+static_assert(sizeof(InnoStatusSensorReadings) == 192, "InnoStatusSensorReadings size mismatch");
 
 typedef struct {
   InnoCommonHeader common;
@@ -233,6 +239,7 @@ typedef struct {
   InnoStatusInFaults in_faults2;
   uint64_t extend_reserved[8];          /* 64 byte */
 } InnoStatusPacket;
+static_assert(sizeof(InnoStatusPacket) == 674, "InnoStatusPacket size mismatch");
 
 typedef struct {
   InnoCommonHeader common;
@@ -254,6 +261,7 @@ typedef struct {
   InnoStatusCounters counters;
   InnoStatusSensorReadings sensor_readings;
 } InnoStatusPacketV1;
+static_assert(sizeof(InnoStatusPacketV1) == 598, "InnoStatusPacketV1 size mismatch");
 
 typedef struct {
   InnoCommonHeader common;
@@ -284,6 +292,7 @@ typedef struct {
   uint16_t long_distance_mode : 1; /* lidar work in long distance mode,only for falconk */
   uint16_t reserved_flag : 2;      /* all 0 */
 } CommonPacketHeader;
+static_assert(sizeof(CommonPacketHeader) == 50, "CommonPacketHeader size mismatch");
 
 typedef struct {
   uint32_t size;  // size of the whole InnoMessage, size of content + sizeof(InnoMessageHeader)
@@ -293,26 +302,31 @@ typedef struct {
   uint32_t code;       /* message code          */
   int32_t reserved[4]; /* all 0                 */
 } InnoMessageHeader;
+static_assert(sizeof(InnoMessageHeader) == 40, "InnoMessageHeader size mismatch");
 
 typedef struct {
   int16_t v_angle;
   int16_t h_angle;
 } InnoBlockAngles;
+static_assert(sizeof(InnoBlockAngles) == 4, "InnoBlockAngles size mismatch");
 
 typedef struct {
   /* 2 byte */
   uint8_t major_version;
   uint8_t minor_version;
 } InnoAngleHVTableVersion;
+static_assert(sizeof(InnoAngleHVTableVersion) == 2, "InnoAngleHVTableVersion size mismatch");
 
 typedef struct {
   InnoAngleHVTableVersion version_number;
   uint64_t id;
 } InnoAngleHVTableHeader;
+static_assert(sizeof(InnoAngleHVTableHeader) == 10, "InnoAngleHVTableHeader size mismatch");
 
 typedef struct {
   uint8_t table[256];
 } InnoRingIdTable;
+static_assert(sizeof(InnoRingIdTable) == 256, "InnoRingIdTable size mismatch");
 
 #pragma pack(pop)
 

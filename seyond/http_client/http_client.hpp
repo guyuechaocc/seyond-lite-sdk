@@ -33,6 +33,8 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <string>
 #include <vector>
+#include <thread>
+#include <chrono>
 
 #include <seyond/common/driver_param.hpp>
 #include <seyond/log/log.hpp>
@@ -40,43 +42,64 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 namespace seyond {
 class HttpClient {
  public:
-  explicit HttpClient(const SourceParam& param);
+  explicit HttpClient(const DriverParam& param);
 
   ~HttpClient() = default;
 
-  bool get_pcs_enabled(int32_t& pcs_enabled);
-  bool get_hv_table(std::vector<uint8_t>& buffer);
-  bool get_udp_ports_ip(uint16_t& data_port, uint16_t& status_port, uint16_t& message_port, std::string& multicast_ip,
+  bool getPcsStatus(int32_t& pcs_enabled);
+  bool getAngleHVTable(std::vector<uint8_t>& buffer);
+  bool getUdpConfig(uint16_t& data_port, uint16_t& status_port, uint16_t& message_port, std::string& multicast_ip,
                         std::string& host_ip);
-  bool get_lidar_version(LidarVersion& lidar_version);
-  bool get_reflectance_mode(InnoReflectanceMode& reflectance_mode);
-  bool get_return_mode(InnoMultipleReturnMode& return_mode);
-  bool get_attribute(const std::string& attribute_name, std::string& attribute_value);
+  bool getLidarVersion(LidarVersion& lidar_version);
+  bool getReflectanceMode(InnoReflectanceMode& reflectance_mode);
+  bool getReturnMode(InnoMultipleReturnMode& return_mode);
+  bool getAttribute(const std::string& attribute_name, std::string& attribute_value);
 
 
-  bool set_lidar_reboot();
-  bool set_pcs_enabled(int32_t pcs_enabled);
-  bool set_reflectance_mode(InnoReflectanceMode reflectance_mode);
-  bool set_return_mode(InnoMultipleReturnMode return_mode);
-  bool set_falcon_ring_id_table(int32_t falcon_ring_id_table);
-  bool set_attribute(const std::string& attribute_name, const std::string& attribute_value);
+  bool setLidarReboot();
+  bool setPcsEnable(int32_t pcs_enabled);
+  bool setReflectanceMode(InnoReflectanceMode reflectance_mode);
+  bool setReturnMode(InnoMultipleReturnMode return_mode);
+  bool setFalconRingIdTableSend(int32_t falcon_ring_id_table);
+  bool setAttribute(const std::string& attribute_name, const std::string& attribute_value);
+
+
+  bool upgradeFirmware(const std::string& file_path);
 
 
 
  private:
-  bool get_value_from_response(const std::string& response, const std::string start_key,
-                               const std::string end_key, std::string& value);
-
+  httplib::Result sendRequest(const char* path);
+  bool extractValueFromResponse(const std::string& response, const std::string& start_key,
+                               const std::string& end_key, std::string& value);
+  bool safeStoi(const std::string& str, int32_t& value);
   httplib::Client client_;
+  DriverParam driver_param_;
 };
 
-inline HttpClient::HttpClient(const SourceParam& param) :
-  client_(param.source_ip, param.source_port) {
+inline HttpClient::HttpClient(const DriverParam& param) :
+  client_(param.source_param.source_ip, param.source_param.source_port) {
+  driver_param_ = param;
   client_.set_connection_timeout(5);
 }
 
-inline bool HttpClient::get_pcs_enabled(int32_t& pcs_enabled) {
-  auto res = client_.Get("/command/?get_enabled");
+inline httplib::Result HttpClient::sendRequest(const char* path) {
+  for (uint32_t i = 0; i < driver_param_.config.http_request_retry_times; ++i) {
+    auto res = client_.Get(path);
+    if (res && res->status == 200) {
+      return res;
+    }
+    SY_LOG_WARN("HTTP GET request to [%s] failed, retrying[%d/%d]...", path, i + 1,
+                driver_param_.config.http_request_retry_times);
+    if (i == 0) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+  }
+  return {};
+}
+
+inline bool HttpClient::getPcsStatus(int32_t& pcs_enabled) {
+  auto res = sendRequest("/command/?get_enabled");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
     try {
@@ -91,8 +114,8 @@ inline bool HttpClient::get_pcs_enabled(int32_t& pcs_enabled) {
   return false;
 }
 
-inline bool HttpClient::get_hv_table(std::vector<uint8_t>& buffer) {
-  auto res = client_.Get("/command/?get_anglehv_table");
+inline bool HttpClient::getAngleHVTable(std::vector<uint8_t>& buffer) {
+  auto res = sendRequest("/command/?get_anglehv_table");
   if (res && res->status == 200) {
     buffer.assign(res->body.begin(), res->body.end());
     return true;
@@ -100,9 +123,9 @@ inline bool HttpClient::get_hv_table(std::vector<uint8_t>& buffer) {
   return false;
 }
 
-inline bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_port, uint16_t& message_port,
+inline bool HttpClient::getUdpConfig(uint16_t& data_port, uint16_t& status_port, uint16_t& message_port,
                                   std::string& multicast_ip, std::string& host_ip) {
-  auto res = client_.Get("/command/?get_udp_ports_ip");
+  auto res = sendRequest("/command/?get_udp_ports_ip");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
     std::vector<std::string> result;
@@ -112,10 +135,29 @@ inline bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_p
       result.push_back(item);
     }
 
+    if (result.size() != 5 && result.size() != 6) {
+      SY_LOG_ERROR("Unexpected response format for get_udp_ports_ip: [%s]", response.c_str());
+      return false;
+    }
+
+    int32_t tmp_port;
+    if (safeStoi(result[0], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
+      data_port = static_cast<uint16_t>(tmp_port);
+    } else {
+      return false;
+    }
+    if (safeStoi(result[1], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
+      status_port = static_cast<uint16_t>(tmp_port);
+    } else {
+      return false;
+    }
+    if (safeStoi(result[2], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
+      message_port = static_cast<uint16_t>(tmp_port);
+    } else {
+      return false;
+    }
+
     if (result.size() == 5) {
-      data_port = std::stoi(result[0]);
-      status_port = std::stoi(result[1]);
-      message_port = std::stoi(result[2]);
       multicast_ip = "";
       host_ip = result[4];   // is dest ip
       if (result[3] == "eth0") {
@@ -125,9 +167,6 @@ inline bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_p
       }
 
     } else if (result.size() == 6) {
-      data_port = std::stoi(result[0]);
-      status_port = std::stoi(result[1]);
-      message_port = std::stoi(result[2]);
       multicast_ip = result[3];
       host_ip = result[5];
     } else {
@@ -139,14 +178,14 @@ inline bool HttpClient::get_udp_ports_ip(uint16_t& data_port, uint16_t& status_p
   return false;
 }
 
-inline bool HttpClient::get_lidar_version(LidarVersion& lidar_version) {
+inline bool HttpClient::getLidarVersion(LidarVersion& lidar_version) {
   std::string tmp_str;
-  auto res = client_.Get("/command/?get_sw_version");
+  auto res = sendRequest("/command/?get_sw_version");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
-    if (get_value_from_response(response, "BUILD_TAG: ", "-arm", tmp_str)) {
+    if (extractValueFromResponse(response, "BUILD_TAG: ", "-arm", tmp_str)) {
       lidar_version.software_version = tmp_str;
-    } else if (get_value_from_response(response, "BUILD_TAG: ", "\n", tmp_str)) {
+    } else if (extractValueFromResponse(response, "BUILD_TAG: ", "\n", tmp_str)) {
       lidar_version.software_version = tmp_str;
     } else {
       return false;
@@ -154,20 +193,17 @@ inline bool HttpClient::get_lidar_version(LidarVersion& lidar_version) {
   } else {
     return false;
   }
-  res = client_.Get("/command/?get_fw_version");
+  res = sendRequest("/command/?get_fw_version");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
-    if (get_value_from_response(response, "Firmware Version: ", "\n", tmp_str)) {
+    if (extractValueFromResponse(response, "Firmware Version: ", "\n", tmp_str)) {
       lidar_version.firmware_version = tmp_str;
     } else {
       return false;
     }
 
-    if (get_value_from_response(response, "build-seq: ", "\n", tmp_str)) {
-      try {
-        lidar_version.firmware_sequence = std::stoi(tmp_str);
-      } catch (const std::exception& e) {
-        SY_LOG_ERROR("Failed to parse firmware sequence response: [%s]", tmp_str.c_str());
+    if (extractValueFromResponse(response, "build-seq: ", "\n", tmp_str)) {
+      if (!safeStoi(tmp_str, lidar_version.firmware_sequence)) {
         return false;
       }
     } else {
@@ -180,8 +216,8 @@ inline bool HttpClient::get_lidar_version(LidarVersion& lidar_version) {
   return true;
 }
 
-inline bool HttpClient::get_reflectance_mode(InnoReflectanceMode& reflectance_mode) {
-  auto res = client_.Get("/command/?get_reflectance_mode");
+inline bool HttpClient::getReflectanceMode(InnoReflectanceMode& reflectance_mode) {
+  auto res = sendRequest("/command/?get_reflectance_mode");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
     try {
@@ -196,8 +232,8 @@ inline bool HttpClient::get_reflectance_mode(InnoReflectanceMode& reflectance_mo
   return false;
 }
 
-inline bool HttpClient::get_return_mode(InnoMultipleReturnMode& return_mode) {
-  auto res = client_.Get("/command/?get_return_mode");
+inline bool HttpClient::getReturnMode(InnoMultipleReturnMode& return_mode) {
+  auto res = sendRequest("/command/?get_return_mode");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
     try {
@@ -212,9 +248,9 @@ inline bool HttpClient::get_return_mode(InnoMultipleReturnMode& return_mode) {
   return false;
 }
 
-inline bool HttpClient::get_attribute(const std::string& attribute_name, std::string& attribute_value) {
+inline bool HttpClient::getAttribute(const std::string& attribute_name, std::string& attribute_value) {
   std::string url = "/command/?get_" + attribute_name;
-  auto res = client_.Get(url.c_str());
+  auto res = sendRequest(url.c_str());
   if (res && res->status == 200) {
     attribute_value = std::string(res->body.begin(), res->body.end());
     return true;
@@ -222,69 +258,69 @@ inline bool HttpClient::get_attribute(const std::string& attribute_name, std::st
   return false;
 }
 
-inline bool HttpClient::set_lidar_reboot() {
-  auto res = client_.Get("/command/?set_reboot=1");
+inline bool HttpClient::setLidarReboot() {
+  auto res = sendRequest("/command/?set_reboot=1");
   if (res && res->status == 200) {
     return true;
   }
   return false;
 }
 
-inline bool HttpClient::set_pcs_enabled(int32_t pcs_enabled) {
+inline bool HttpClient::setPcsEnable(int32_t pcs_enabled) {
   if (pcs_enabled != 0 && pcs_enabled != 1) {
     SY_LOG_ERROR("pcs_enabled should be 0 or 1");
     return false;
   }
   std::string url = "/command/?set_enabled=" + std::to_string(pcs_enabled);
-  auto res = client_.Get(url.c_str());
+  auto res = sendRequest(url.c_str());
   if (res && res->status == 200) {
     return true;
   }
   return false;
 }
 
-inline bool HttpClient::set_reflectance_mode(InnoReflectanceMode reflectance_mode) {
+inline bool HttpClient::setReflectanceMode(InnoReflectanceMode reflectance_mode) {
   std::string url = "/command/?set_reflectance_mode=" + std::to_string(static_cast<int32_t>(reflectance_mode));
-  auto res = client_.Get(url.c_str());
+  auto res = sendRequest(url.c_str());
   if (res && res->status == 200) {
     return true;
   }
   return false;
 }
 
-inline bool HttpClient::set_return_mode(InnoMultipleReturnMode return_mode) {
+inline bool HttpClient::setReturnMode(InnoMultipleReturnMode return_mode) {
   std::string url = "/command/?set_return_mode=" + std::to_string(static_cast<int32_t>(return_mode));
-  auto res = client_.Get(url.c_str());
+  auto res = sendRequest(url.c_str());
   if (res && res->status == 200) {
     return true;
   }
   return false;
 }
 
-inline bool HttpClient::set_falcon_ring_id_table(int32_t falcon_ring_id_table) {
+inline bool HttpClient::setFalconRingIdTableSend(int32_t falcon_ring_id_table) {
   if (falcon_ring_id_table != 0 && falcon_ring_id_table !=1) {
     SY_LOG_ERROR("falcon_ring_id_table should be 0 or 1");
     return false;
   }
   std::string url = "/command/?set_ring_id_table=" + std::to_string(falcon_ring_id_table);
-  auto res = client_.Get(url.c_str());
+  auto res = sendRequest(url.c_str());
   if (res && res->status == 200) {
     return true;
   }
   return false;
 }
 
-inline bool HttpClient::set_attribute(const std::string& attribute_name, const std::string& attribute_value) {
+inline bool HttpClient::setAttribute(const std::string& attribute_name, const std::string& attribute_value) {
   std::string url = "/command/?set_" + attribute_name + "=" + attribute_value;
-  auto res = client_.Get(url.c_str());
+  auto res = sendRequest(url.c_str());
   if (res && res->status == 200) {
     return true;
   }
   return false;
 }
 
-inline bool HttpClient::get_value_from_response(const std::string& response, const std::string start_key,
-                                     const std::string end_key, std::string& value) {
+inline bool HttpClient::extractValueFromResponse(const std::string& response, const std::string& start_key,
+                                     const std::string& end_key, std::string& value) {
   size_t start = response.find(start_key);
   if (start != std::string::npos) {
     start += start_key.length();
@@ -295,6 +331,75 @@ inline bool HttpClient::get_value_from_response(const std::string& response, con
     }
   }
   return false;
+}
+
+inline bool HttpClient::safeStoi(const std::string& str, int32_t& value) {
+  try {
+    value = std::stoi(str);
+    return true;
+  } catch (const std::exception& e) {
+    SY_LOG_ERROR("Failed to parse integer from string: [%s], error: %s", str.c_str(), e.what());
+    return false;
+  }
+  return false;
+}
+
+
+inline bool HttpClient::upgradeFirmware(const std::string &file_path) {
+  SY_LOG_INFO("Starting firmware upload: %s", file_path.c_str());
+  std::vector<char> img_data;
+  std::ifstream img_file(file_path, std::ios::binary);
+  if (!img_file) {
+    SY_LOG_ERROR("Failed to open firmware file: %s", file_path.c_str());
+    return false;
+  }
+  img_file.seekg(0, std::ios::end);
+  std::streamsize img_size = img_file.tellg();
+  img_file.seekg(0, std::ios::beg);
+  img_data.resize(img_size);
+  if (!img_file.read(img_data.data(), img_size)) {
+    SY_LOG_ERROR("Failed to read firmware file: %s", file_path.c_str());
+    return false;
+  }
+  img_file.close();
+
+  httplib::Client cli(driver_param_.source_param.source_ip, 80);
+
+  cli.set_connection_timeout(300, 0);
+  cli.set_write_timeout(300, 0);
+  cli.set_read_timeout(300, 0);
+
+  httplib::MultipartFormDataItems items = {
+      {
+        "filetobeuploaded",
+        std::string(img_data.begin(), img_data.end()),
+        file_path.c_str(),
+        "application/octet-stream"
+      },
+  };
+  std::chrono::steady_clock::time_point start_time = std::chrono::steady_clock::now();
+  auto res = cli.Post("/cgi-bin/firmware_update.cgi", items);
+  if (res && res->status == 200) {
+    std::chrono::steady_clock::time_point end_time = std::chrono::steady_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
+    SY_LOG_INFO("Firmware upgrade completed in %ld seconds", duration);
+    std::string check_str = "Please power cycle to reboot the LIDAR.";
+    if (res->body.find(check_str) != std::string::npos) {
+      SY_LOG_INFO("Firmware upgrade successful");
+    } else {
+      SY_LOG_WARN("Firmware upgrade response does not contain expected string: %s", check_str.c_str());
+    }
+    return true;
+  } else {
+    SY_LOG_ERROR("An unexpected error occurred during firmware upgrade: %d", static_cast<int32_t>(res.error()));
+    if (res) {
+      SY_LOG_ERROR("Failed to upgrade firmware, HTTP status: %d", res->status);
+    } else {
+      SY_LOG_ERROR("Failed to upgrade firmware, no response");
+    }
+    return false;
+  }
+  return true;
 }
 
 }  // namespace seyond

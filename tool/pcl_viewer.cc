@@ -64,10 +64,10 @@ void processPointCloud() {
     auto point_cloud = driver.getPointCloud();
     if (point_cloud.get() != nullptr) {
       pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>());
-      cloud->width = point_cloud->points_num;
+      cloud->width = point_cloud->pointsNum();
       cloud->height = 1;
       cloud->points.resize(cloud->width * cloud->height);
-      for (size_t i = 0; i < point_cloud->points_num; ++i) {
+      for (size_t i = 0; i < point_cloud->pointsNum(); ++i) {
         cloud->points[i].x = point_cloud->points[i].x;
         cloud->points[i].y = point_cloud->points[i].y;
         cloud->points[i].z = point_cloud->points[i].z;

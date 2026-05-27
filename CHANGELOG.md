@@ -1,9 +1,38 @@
 # CHANGELOG 
 
-## [v1.0.7] (2026-04-24)
+## [v1.0.8] (2026-05-27)
+
+### Added
+- Add upgradeFirmware api in HttpClient for firmware upgrade.
+
+### Changed
+- Update HttpClient function name style to camelCase.
+- Change LidarType UNKNOWN to UNKNOWN_LIDAR to avoid conflict with other UNKNOWN enum values.
+- Delete LidarPointCloud::points_num member, as it can be obtained from points.size() or pointsNum() function.
+- Convert MathTables to singleton pattern to share sin/cos lookup tables across all Parser instances.
+
+### Fixed
+- Fix thread safety issues in the log module.
+- Fix Mingw64 log timestamp formatting issue.
+- Ensure udp port is not 0 before creating socket in SocketSource.
+- Fix default log callback level issue.
+- Fix socket source ip string check issue.
+- Add include guard in version.hpp
+- Add safe stoi for http response parsing.
+- Ensure close pcap handle when finding interface in PcapOnlineSource.
+- Change the keyword of log helper functions from static to inline.
+- Fix misorder static variable issue in lidar driver, add misorder count and reset mechanism.
+- Add static_assert size checks for all packed protocol structs in Parsers.
+- Fix MinGW64 compilation issues related to struct packing and static_asserts in parser_FK.hpp.
+- Fix MSVC compilation issues related to struct packing and static_asserts in parser_FK.hpp.
+
+
+
+## [v1.0.7] (2026-04-27)
 
 ### Added
 - Add Cuda support.
+- Add CMake toolchain file for Mingw64.
 - Add ONLINE_NO_HTTP source type for simulation mode without HTTP interaction.
 
 ### Fixed
@@ -28,7 +57,7 @@
 - Add status packet callback api in LidarDriver.
 - Add LidarFault enum definition.
 - Add doc files.
-- Add get_attribute and set_attribute api in HttpClient.
+- Add getAttribute and setAttribute api in HttpClient.
 - Add is_complete, lossed_packets and expected_packets members in PointCloud structure.
 
 ### Fixed

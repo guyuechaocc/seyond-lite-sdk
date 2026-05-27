@@ -74,10 +74,13 @@ struct LidarPoint {
 template <typename T_Point>
 class LidarPointCloud {
  public:
+  uint32_t pointsNum() const {
+    return static_cast<uint32_t>(points.size());
+  }
+
   typedef T_Point PointT;
   uint32_t index = 0;             // frame index, start from 0
   double timestamp = 0.0;         // timestamp of the frame start time, in seconds, precision up to microseconds
-  uint32_t points_num = 0;        // number of points in this frame
 
   bool is_complete = false;       // whether the frame is complete or has packet loss
   uint16_t lossed_packets = 0;    // The number of lost packets before the last received packet

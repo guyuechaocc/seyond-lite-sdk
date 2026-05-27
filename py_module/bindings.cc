@@ -96,6 +96,7 @@ PYBIND11_MODULE(seyond_driver, m) {
 
     // Enums
     py::enum_<seyond::SourceType>(m, "SourceType")
+        .value("UNKNOWN_SOURCE", seyond::SourceType::UNKNOWN_SOURCE)
         .value("ONLINE", seyond::SourceType::ONLINE)
         .value("ONLINE_NO_HTTP", seyond::SourceType::ONLINE_NO_HTTP)
         .value("PCAP_FILE", seyond::SourceType::PCAP_FILE)
@@ -104,7 +105,7 @@ PYBIND11_MODULE(seyond_driver, m) {
         .export_values();
 
     py::enum_<seyond::LidarType>(m, "LidarType")
-        .value("UNKNOWN", seyond::LidarType::UNKNOWN)
+        .value("UNKNOWN_LIDAR", seyond::LidarType::UNKNOWN_LIDAR)
         .value("FALCON_K", seyond::LidarType::FALCON_K)
         .value("ROBIN_W_GENERIC", seyond::LidarType::ROBIN_W_GENERIC)
         .value("ROBIN_E_LITE", seyond::LidarType::ROBIN_E_LITE)
@@ -142,13 +143,21 @@ PYBIND11_MODULE(seyond_driver, m) {
         .def_readwrite("coordinate_system", &seyond::ParserParam::coordinate_system)
         .def_readwrite("transform_param", &seyond::ParserParam::transform_param);
 
+    py::class_<seyond::DriverConfig>(m, "DriverConfig")
+        .def(py::init<>())
+        .def_readwrite("packet_pool_max", &seyond::DriverConfig::packet_pool_max)
+        .def_readwrite("point_cloud_pool_max", &seyond::DriverConfig::point_cloud_pool_max)
+        .def_readwrite("point_cloud_reserve_size", &seyond::DriverConfig::point_cloud_reserve_size)
+        .def_readwrite("http_request_retry_times", &seyond::DriverConfig::http_request_retry_times)
+        .def_readwrite("enable_message_callback", &seyond::DriverConfig::enable_message_callback);
+
     py::class_<seyond::DriverParam>(m, "DriverParam")
         .def(py::init<>())
         .def_readwrite("lidar_type", &seyond::DriverParam::lidar_type)
         .def_readwrite("source_type", &seyond::DriverParam::source_type)
         .def_readwrite("source_param", &seyond::DriverParam::source_param)
         .def_readwrite("parser_param", &seyond::DriverParam::parser_param)
-        .def_readwrite("enable_message_callback", &seyond::DriverParam::enable_message_callback);
+        .def_readwrite("config", &seyond::DriverParam::config);
 
     // LidarPointCloud and LidarPoint
     py::class_<seyond::LidarPoint>(m, "LidarPoint")
@@ -175,8 +184,11 @@ PYBIND11_MODULE(seyond_driver, m) {
         .def(py::init<>())
         .def_readwrite("index", &seyond::LidarPointCloud<seyond::LidarPoint>::index)
         .def_readwrite("timestamp", &seyond::LidarPointCloud<seyond::LidarPoint>::timestamp)
-        .def_readwrite("points_num", &seyond::LidarPointCloud<seyond::LidarPoint>::points_num)
-        .def_readwrite("points", &seyond::LidarPointCloud<seyond::LidarPoint>::points);
+        .def_readwrite("is_complete", &seyond::LidarPointCloud<seyond::LidarPoint>::is_complete)
+        .def_readwrite("lossed_packets", &seyond::LidarPointCloud<seyond::LidarPoint>::lossed_packets)
+        .def_readwrite("expected_packets", &seyond::LidarPointCloud<seyond::LidarPoint>::expected_packets)
+        .def_readwrite("points", &seyond::LidarPointCloud<seyond::LidarPoint>::points)
+        .def("pointsNum", &seyond::LidarPointCloud<seyond::LidarPoint>::pointsNum);
 
     // LidarDriver
     py::class_<LidarDriverWrapper>(m, "LidarDriver")

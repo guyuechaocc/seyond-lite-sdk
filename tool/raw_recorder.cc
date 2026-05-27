@@ -27,6 +27,7 @@ WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWIS
 USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 **********************************************************************************************************************/
 
+#include <atomic>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -39,6 +40,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <seyond/utils/cmd_parser.hpp>
 
 
+static std::atomic<bool> should_stop{false};
 seyond::DriverParam param;
 std::ofstream raw_file;
 uint64_t frame_count = 0;
@@ -46,6 +48,9 @@ uint32_t frame_number = 0;
 uint64_t expected_idx = 0;
 
 void record_raw(const uint8_t* buf, size_t size) {
+  if (should_stop) {
+    return;
+  }
   const seyond::CommonPacketHeader *header = reinterpret_cast<const seyond::CommonPacketHeader*>(buf);
 
   uint64_t idx = header->idx;
@@ -56,7 +61,7 @@ void record_raw(const uint8_t* buf, size_t size) {
     } else {
       expected_idx = idx;
     }
-    SY_LOG_INFO("Received first packet with idx: %u, start with expected_idx: %u", idx, expected_idx);
+    SY_LOG_INFO("Received first packet with idx: %" PRIu64 ", start with expected_idx: %" PRIu64 "", idx, expected_idx);
     return;
   }
 
@@ -69,8 +74,8 @@ void record_raw(const uint8_t* buf, size_t size) {
     SY_LOG_INFO("Received Frame: %lu", expected_idx);
     if (frame_number > 0 && frame_count >= frame_number) {
       SY_LOG_INFO("Reached the specified frame number(%u), stopping recording", frame_number);
-      raw_file.close();
-      exit(0);
+      should_stop = true;
+      return;
     } else {
       expected_idx = idx;
     }
@@ -144,7 +149,7 @@ int main(int argc, char **argv) {
 
   driver.regPacketCallback(record_raw);
   driver.start();
-  while (true) {
+  while (!should_stop) {
     auto point_cloud = driver.getPointCloud();
     if (point_cloud.get() != nullptr) {
       driver.freePointCloud(point_cloud);

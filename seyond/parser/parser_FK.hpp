@@ -73,6 +73,7 @@ typedef struct {
   int16_t roi_h_angle; /* configured ROI in InnoAngleUnit */
   int16_t roi_v_angle;
 } FKDataPacket;
+static_assert(sizeof(FKDataPacket) == 54, "FKDataPacket size mismatch");
 
 typedef struct {
   InnoCommonHeader common;
@@ -110,7 +111,42 @@ typedef struct {
                                   inserted by the client SDK */
   uint32_t extend_reserved[4];
 } FKDataPacketV2;
+static_assert(sizeof(FKDataPacketV2) == 70, "FKDataPacketV2 size mismatch");
 
+#ifdef _MSC_VER
+typedef struct {
+  /* horizontal angle, 0 is straight forward, right is positive,
+     unit is kRadPerInnoAngleUnit rad, range (-PI to PI) */
+  int16_t h_angle;
+  /* vertical angle, 0 is the horizon, up is positive,
+     unit is kRadPerInnoAngleUnit rad, range (-PI to PI) */
+  int16_t v_angle;
+  /* relative timestamp (to ts_start_us) in 10us, 0-655,350us */
+  uint16_t ts_10us;
+  uint16_t scan_idx;    /* point idx within the scan line */
+  union {
+    uint16_t scan_id : 9; /* id of the scan line */
+    struct {
+      uint8_t scan_id0;
+      int64_t scan_id1 : 1;
+      // real angle is h_angle + h_angle_diff_1
+      int64_t h_angle_diff_1 : 9;
+      int64_t h_angle_diff_2 : 10;
+      int64_t h_angle_diff_3 : 11;
+      // real angle is v_angle + v_angle_diff_1 + kVAngleDiffBase * channel
+      int64_t v_angle_diff_1 : 8;  // 196 + [-128, 127]
+      int64_t v_angle_diff_2 : 9;  // 392 + [-256, 255]
+      int64_t v_angle_diff_3 : 9;  // 588 + [-256, 255]
+      /*   0: in sparse region
+        0x01: in vertical slow region
+        0x11: in center ROI */
+      uint64_t in_roi : 2;
+      uint64_t facet : 3;
+      uint64_t reserved_flags : 2; /* all 0 */
+    };
+  };
+} InnoBlockHeader;
+#else
 typedef struct {
   /* horizontal angle, 0 is straight forward, right is positive,
      unit is kRadPerInnoAngleUnit rad, range (-PI to PI) */
@@ -137,6 +173,8 @@ typedef struct {
   uint64_t facet: 3;
   uint64_t reserved_flags: 2; /* all 0 */
 } InnoBlockHeader;
+#endif
+static_assert(sizeof(InnoBlockHeader) == 17, "InnoBlockHeader size mismatch");
 
 typedef struct {
   /* distance in distance unit, distance unit:1/200m, long_distance unit 1/100m */
@@ -147,11 +185,13 @@ typedef struct {
   uint32_t type: 2;        /* 0: normal, 1: ground, 2: fog                  */
   uint32_t elongation: 4;
 } InnoChannelPoint;
+static_assert(sizeof(InnoChannelPoint) == 4, "InnoChannelPoint size mismatch");
 
 typedef struct {
   InnoBlockHeader header;
   InnoChannelPoint points[0];
 } InnoBlock;
+static_assert(sizeof(InnoBlock) == 17, "InnoBlock size mismatch");
 
 #pragma pack(pop)
 
@@ -258,18 +298,18 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
         double distance = pt.radius * kMeterPerInnoDistanceUnit200;
         double t;
         if (angles[ch].v_angle >= 0) {
-          t = distance * this->math_tables_.cos(angles[ch].v_angle);
-          x = distance * this->math_tables_.sin(angles[ch].v_angle);
+          t = distance * MathTables::instance().cos(angles[ch].v_angle);
+          x = distance * MathTables::instance().sin(angles[ch].v_angle);
         } else {
-          t = distance * this->math_tables_.cos(-angles[ch].v_angle);
-          x = -distance * this->math_tables_.sin(-angles[ch].v_angle);
+          t = distance * MathTables::instance().cos(-angles[ch].v_angle);
+          x = -distance * MathTables::instance().sin(-angles[ch].v_angle);
         }
         if (angles[ch].h_angle >= 0) {
-          y = t * this->math_tables_.sin(angles[ch].h_angle);
-          z = t * this->math_tables_.cos(angles[ch].h_angle);
+          y = t * MathTables::instance().sin(angles[ch].h_angle);
+          z = t * MathTables::instance().cos(angles[ch].h_angle);
         } else {
-          y = -t * this->math_tables_.sin(-angles[ch].h_angle);
-          z = t * this->math_tables_.cos(-angles[ch].h_angle);
+          y = -t * MathTables::instance().sin(-angles[ch].h_angle);
+          z = t * MathTables::instance().cos(-angles[ch].h_angle);
         }
 
         // falcon nps adjustment

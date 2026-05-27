@@ -58,7 +58,7 @@ class SocketSource : public Source {
 
  private:
   void recvPacket(uint32_t index, bool check_type = false);
-  int createSocket(uint16_t port, const char *multicast_ip = "", const char *host_ip = "");
+  int createSocket(uint16_t port, std::string& multicast_ip, std::string& host_ip);
 
   std::vector<int> socket_fds_;
   std::vector<std::thread> recv_threads_;
@@ -85,17 +85,24 @@ inline bool SocketSource::init() {
     return true;
   }
 
+  if (source_param_.udp_port == 0) {
+    SY_LOG_ERROR("udp_port is 0, no socket to listen");
+    return false;
+  }
+
   std::vector<uint16_t> udp_ports;  // ensure order of ports, so can not use std::set
   udp_ports.push_back(source_param_.udp_port);
-  if (std::find(udp_ports.begin(), udp_ports.end(), source_param_.status_port) == udp_ports.end()) {
+  if (source_param_.status_port != 0 &&
+      std::find(udp_ports.begin(), udp_ports.end(), source_param_.status_port) == udp_ports.end()) {
     udp_ports.push_back(source_param_.status_port);
   }
-  if (std::find(udp_ports.begin(), udp_ports.end(), source_param_.message_port) == udp_ports.end()) {
+  if (source_param_.message_port != 0 &&
+      std::find(udp_ports.begin(), udp_ports.end(), source_param_.message_port) == udp_ports.end()) {
     udp_ports.push_back(source_param_.message_port);
   }
 
   for (const auto &port : udp_ports) {
-    int fd = createSocket(port, source_param_.multicast_ip.c_str(), source_param_.host_ip.c_str());
+    int fd = createSocket(port, source_param_.multicast_ip, source_param_.host_ip);
     if (fd < 0) {
       return false;
     }
@@ -168,7 +175,7 @@ inline void SocketSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-inline int SocketSource::createSocket(uint16_t port, const char *multicast_ip, const char *host_ip) {
+inline int SocketSource::createSocket(uint16_t port, std::string& multicast_ip, std::string& host_ip) {
   int socket_fd = -1;
   struct sockaddr_in servaddr;
   if ((socket_fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
@@ -186,8 +193,8 @@ inline int SocketSource::createSocket(uint16_t port, const char *multicast_ip, c
   servaddr.sin_family = AF_INET;
   servaddr.sin_port = htons(port);
 
-  if (host_ip != nullptr && multicast_ip == nullptr) {
-    servaddr.sin_addr.s_addr = inet_addr(host_ip);
+  if (!host_ip.empty() && multicast_ip.empty()) {
+    servaddr.sin_addr.s_addr = inet_addr(host_ip.c_str());
   } else {
     servaddr.sin_addr.s_addr = INADDR_ANY;
   }
@@ -198,10 +205,10 @@ inline int SocketSource::createSocket(uint16_t port, const char *multicast_ip, c
     return -1;
   }
 
-  if (multicast_ip != nullptr) {
+  if (!multicast_ip.empty()) {
     struct ip_mreq mreq;
-    mreq.imr_multiaddr.s_addr = inet_addr(multicast_ip);
-    mreq.imr_interface.s_addr = inet_addr(host_ip);
+    mreq.imr_multiaddr.s_addr = inet_addr(multicast_ip.c_str());
+    mreq.imr_interface.s_addr = inet_addr(host_ip.c_str());
     setsockopt(socket_fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, reinterpret_cast<const char *>(&mreq), sizeof(mreq));
   }
 

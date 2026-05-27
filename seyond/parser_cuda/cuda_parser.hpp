@@ -71,7 +71,6 @@ class CudaParser {
 
   std::function<void()> cb_publish_frame_;
 
-  MathTables math_tables_;
   ParserParam param_;
   bool is_transform_ = false;
   bool is_started_ = false;

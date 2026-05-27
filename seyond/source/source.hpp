@@ -62,7 +62,7 @@ class Source {
   std::function<std::shared_ptr<Buffer>(size_t size)> cb_get_pkt_;
   std::function<void(std::shared_ptr<Buffer>, bool)> cb_put_pkt_;
   std::thread recv_thread_;
-  bool to_exit_recv_;
+  std::atomic<bool> to_exit_recv_;
   bool init_flag_;
   bool start_flag_;
 };

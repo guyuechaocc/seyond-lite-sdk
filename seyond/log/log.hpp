@@ -33,7 +33,11 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <functional>
 #include <cstdarg>
 #include <cstring>
+#include <cinttypes>
 #include <chrono>
+#include <memory>
+#include <atomic>
+#include <utility>
 
 #ifdef _MSC_VER
 #define __FUNCTION_NAME__ __FUNCSIG__
@@ -62,7 +66,7 @@ enum LogLevel {
   LOG_LEVEL_DEBUG
 };
 
-static const char *getLogLevelName(enum LogLevel severity) {
+inline const char *getLogLevelName(enum LogLevel severity) {
   switch (severity) {
     case LOG_LEVEL_CRITICAL:
       return "CRIT";
@@ -79,7 +83,7 @@ static const char *getLogLevelName(enum LogLevel severity) {
   }
 }
 
-static const char *getLogLevelColor(enum LogLevel severity) {
+inline const char *getLogLevelColor(enum LogLevel severity) {
   switch (severity) {
     case LOG_LEVEL_CRITICAL:
       return "\033[31m";  // Red
@@ -96,34 +100,48 @@ static const char *getLogLevelColor(enum LogLevel severity) {
   }
 }
 
-static const char *getTimestampNow() {
-  static char buf[32];
+inline const char *getTimestampNow() {
+  thread_local char buf[32];
   uint64_t now =
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch())
           .count();
   std::time_t time_t_now = now / 1000000;
-  // auto gmtime = std::gmtime(&time_t_now);
-  auto local_time = std::localtime(&time_t_now);
-  std::strftime(buf, sizeof(buf), "%Y-%m-%d %T.", local_time);
-  std::snprintf(buf + std::strlen(buf), sizeof(buf) - std::strlen(buf), "%06lu", now % 1000000);
+  std::tm local_time;
+
+#ifdef _WIN32
+  // MSVC
+  localtime_s(&local_time, &time_t_now);
+#else
+  // POSIX
+  localtime_r(&time_t_now, &local_time);
+#endif
+  std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S.", &local_time);
+  std::snprintf(buf + std::strlen(buf), sizeof(buf) - std::strlen(buf), "%06" PRIu64, now % 1000000);
   return buf;
 }
 
-static void defaultLogCallback(enum LogLevel level, const char *file, int line, const char *function, const char *msg) {
-  if (level > LOG_LEVEL_INFO) {
-    std::cerr << getTimestampNow() << " [" << getLogLevelColor(level) << getLogLevelName(level) << "\033[0m] <"
-              << file << ":" << line << ">: " << msg << std::endl;
+inline void defaultLogCallback(enum LogLevel level, const char *file, int line, const char *function, const char *msg) {
+  char line_buf[2048];
+  std::snprintf(line_buf, sizeof(line_buf),
+    "%s [%s%s\033[0m] <%s:%d>: %s\n",
+    getTimestampNow(), getLogLevelColor(level), getLogLevelName(level),
+    file, line, msg);
+  if (level < LOG_LEVEL_INFO) {
+    std::cerr << line_buf;
   } else {
-    std::cout << getTimestampNow() << " [" << getLogLevelColor(level) << getLogLevelName(level) << "\033[0m] <"
-              << file << ":" << line << ">: " << msg << std::endl;
+    std::cout << line_buf;
   }
 }
 
-static void miniLogCallback(enum LogLevel level, const char *file, int line, const char *function, const char *msg) {
-  if (level > LOG_LEVEL_INFO) {
-    std::cerr << getLogLevelColor(level) << msg << "\033[0m " << std::endl;
+inline void miniLogCallback(enum LogLevel level, const char *file, int line, const char *function, const char *msg) {
+  char line_buf[2048];
+  std::snprintf(line_buf, sizeof(line_buf),
+    "%s%s\033[0m\n",
+    getLogLevelColor(level), msg);
+  if (level < LOG_LEVEL_INFO) {
+    std::cerr << line_buf;
   } else {
-    std::cout << getLogLevelColor(level) << msg << "\033[0m " << std::endl;
+    std::cout << line_buf;
   }
 }
 
@@ -135,11 +153,15 @@ class Logger {
   }
 
   void setLogLevel(int level) {
-    log_level_ = level;
+    log_level_.store(level, std::memory_order_relaxed);
   }
 
-  void setLogCallback(std::function<void(enum LogLevel, const char *, int, const char *, const char *)> callback) {
-    log_callback_ = callback;
+  using seyondLogCallback = std::function<void(enum LogLevel, const char *, int, const char *, const char *)>;
+  using seyondLogCallbackPtr = std::shared_ptr<seyondLogCallback>;
+
+  void setLogCallback(seyondLogCallback callback) {
+    auto new_cb = std::make_shared<seyondLogCallback>(std::move(callback));
+    std::atomic_store(&log_callback_, new_cb);
   }
 
   void setDefaultLogCallback(bool mini = false) {
@@ -151,7 +173,7 @@ class Logger {
   }
 
   void logPrint(enum LogLevel level, const char *file, int line, const char *func, const char *format, ...) {
-    if (level > log_level_) {
+    if (level > log_level_.load(std::memory_order_relaxed)) {
       return;
     }
 
@@ -161,8 +183,9 @@ class Logger {
     vsnprintf(msg, sizeof(msg), format, args);
     va_end(args);
 
-    if (log_callback_ != nullptr) {
-      log_callback_(level, file, line, func, msg);
+    auto cb = std::atomic_load(&log_callback_);
+    if (cb && *cb) {
+      (*cb)(level, file, line, func, msg);
     }
   }
 
@@ -175,8 +198,8 @@ class Logger {
   Logger &operator=(const Logger &) = delete;
 
  private:
-  int log_level_;
-  std::function<void(enum LogLevel, const char *, int, const char *, const char *)> log_callback_ = nullptr;
+  std::atomic<int> log_level_;
+  seyondLogCallbackPtr log_callback_;
 };
 
 }  // namespace seyond

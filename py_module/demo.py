@@ -5,9 +5,9 @@ def print_point_cloud_info(cloud: seyond_driver.LidarPointCloud):
     print(f"========= Point Cloud Info =========")
     print(f"Index: {cloud.index}")
     print(f"Timestamp: {cloud.timestamp:.6f} (s)")
-    print(f"Points Num: {cloud.points_num}")
+    print(f"Points Num: {cloud.pointsNum()}")
     print(f"First 3 Points:")
-    for i in range(min(3, cloud.points_num)):
+    for i in range(min(3, cloud.pointsNum())):
         point = cloud.points[i]
         print(f"  Point {i}: x: {point.x:.3f}, y: {point.y:.3f}, z: {point.z:.3f}, intensity: {point.intensity}, timestamp: {point.timestamp:.6f}")
     print(f"====================================\n")
@@ -59,7 +59,7 @@ def main():
                     break
                 continue
 
-            if point_cloud.points_num > 0:
+            if point_cloud.pointsNum() > 0:
                 print_point_cloud_info(point_cloud)
     except KeyboardInterrupt:
         print("Ctrl-C caught, stopping...")

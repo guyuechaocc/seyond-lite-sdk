@@ -77,6 +77,7 @@ typedef struct {
                                   inserted by the client SDK */
   uint32_t extend_reserved[4];
 } RELTDataPacket;
+static_assert(sizeof(RELTDataPacket) == 70, "RELTDataPacket size mismatch");
 
 typedef struct {
   /* polygon angle, 0 is straight forward,
@@ -95,6 +96,7 @@ typedef struct {
   uint16_t facet : 3;
   uint16_t reserved_flags : 2; /* all 0 */
 } RELTBlockHeader;
+static_assert(sizeof(RELTBlockHeader) == 10, "RELTBlockHeader size mismatch");
 
 typedef struct {
   uint32_t refl : 12;    /* reflectance or intensity robin 1-4095  */
@@ -102,11 +104,13 @@ typedef struct {
   uint32_t is_2nd_return: 1;    /* RWG: 1: possible dusy point, 0: normal point*/
   uint32_t firing: 1;           /* 0: weak, 1: strong */
 } RELTCoChannelPoint;
+static_assert(sizeof(RELTCoChannelPoint) == 4, "RELTCoChannelPoint size mismatch");
 
 typedef struct {
   RELTBlockHeader header;
   RELTCoChannelPoint points[0];
 } RELTBlock;
+static_assert(sizeof(RELTBlock) == 10, "RELTBlock size mismatch");
 
 #pragma pack(pop)
 
@@ -240,18 +244,18 @@ void RELTParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
         double distance = pt.radius * kMeterPerInnoDistanceUnit400;
         double t;
         if (angles[ch].v_angle >= 0) {
-          t = distance * this->math_tables_.cos(angles[ch].v_angle);
-          x = distance * this->math_tables_.sin(angles[ch].v_angle);
+          t = distance * MathTables::instance().cos(angles[ch].v_angle);
+          x = distance * MathTables::instance().sin(angles[ch].v_angle);
         } else {
-          t = distance * this->math_tables_.cos(-angles[ch].v_angle);
-          x = -distance * this->math_tables_.sin(-angles[ch].v_angle);
+          t = distance * MathTables::instance().cos(-angles[ch].v_angle);
+          x = -distance * MathTables::instance().sin(-angles[ch].v_angle);
         }
         if (angles[ch].h_angle >= 0) {
-          y = t * this->math_tables_.sin(angles[ch].h_angle);
-          z = t * this->math_tables_.cos(angles[ch].h_angle);
+          y = t * MathTables::instance().sin(angles[ch].h_angle);
+          z = t * MathTables::instance().cos(angles[ch].h_angle);
         } else {
-          y = -t * this->math_tables_.sin(-angles[ch].h_angle);
-          z = t * this->math_tables_.cos(-angles[ch].h_angle);
+          y = -t * MathTables::instance().sin(-angles[ch].h_angle);
+          z = t * MathTables::instance().cos(-angles[ch].h_angle);
         }
 
         // nps adjustment

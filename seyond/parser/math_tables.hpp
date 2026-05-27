@@ -47,13 +47,21 @@ class MathTables {
   double sin_table_[kAngleTableSize + 1];
   double cos_table_[kAngleTableSize + 1];
 
- public:
   MathTables() {
     for (int32_t i = 0; i <= kAngleTableSize; ++i) {
       double angle = i * kRadPerInnoAngleUnit;
       cos_table_[i] = std::cos(angle);
       sin_table_[i] = std::sin(angle);
     }
+  }
+
+  MathTables(const MathTables&) = delete;
+  MathTables& operator=(const MathTables&) = delete;
+
+ public:
+  static const MathTables& instance() {
+    static const MathTables tables;
+    return tables;
   }
 
 
@@ -100,7 +108,7 @@ class MathTables {
    * @param i Inno angle unit
    * @return Return the sin value
    */
-  inline double sin(int i) {
+  inline double sin(int i) const {
     return sin_table_[i];
   }
 
@@ -109,7 +117,7 @@ class MathTables {
    * @param i Inno angle unit
    * @return Return the cos value
    */
-  inline double cos(int i) {
+  inline double cos(int i) const {
     return cos_table_[i];
   }
 };

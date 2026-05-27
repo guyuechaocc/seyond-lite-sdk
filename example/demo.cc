@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
 
       SY_LOG_INFO(
           "index: %u, timestamp: %.6f, points num: %u, is_complete: %s, lossed_packets: %u, expected_packets: %u",
-          point_cloud->index, point_cloud->timestamp, point_cloud->points_num,
+          point_cloud->index, point_cloud->timestamp, point_cloud->pointsNum(),
           point_cloud->is_complete ? "true" : "false", point_cloud->lossed_packets, point_cloud->expected_packets);
 
       // TODO(user): Process the point cloud data here

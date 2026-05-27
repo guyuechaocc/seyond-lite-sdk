@@ -208,12 +208,18 @@ inline bool PcapOnlineSource::findDevice() {
       if (check_thread.joinable()) {
         check_thread.join();
       }
+      // close tested device before testing next device
+      if (pcap_ != nullptr) {
+        pcap_close(pcap_);
+        pcap_ = nullptr;
+      }
       if (device_found_) {
         SY_LOG_INFO("Suitable network device found: %s", device_name_.c_str());
         break;
       }
     }
   }
+  // ensure pcap is closed after testing all devices
   if (pcap_ != nullptr) {
     pcap_close(pcap_);
     pcap_ = nullptr;

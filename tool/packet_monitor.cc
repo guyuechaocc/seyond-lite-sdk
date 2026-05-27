@@ -426,7 +426,7 @@ int main(int argc, char **argv) {
     if (point_cloud.get() != nullptr) {
       {
         std::lock_guard<std::mutex> lock(mutex);
-        window_points_num += point_cloud->points_num;
+        window_points_num += point_cloud->pointsNum();
         pointcloud_frame_number++;
       }
       driver.freePointCloud(point_cloud);

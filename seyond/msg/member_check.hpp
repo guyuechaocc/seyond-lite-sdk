@@ -32,6 +32,8 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <type_traits>
 #include <cstdint>
 
+namespace seyond {
+
 #define DEFINE_MEMBER_CHECKER(member)                                                                                  \
   template <typename T, typename V = bool>                                                                             \
   struct has_##member : std::false_type                                                                                \
@@ -251,3 +253,5 @@ inline typename std::enable_if<SEYOND_HAS_MEMBER(T_Point, confidence_level)>::ty
     T_Point& point, const uint16_t& value) {
   point.confidence_level = value;
 }
+
+}  // namespace seyond

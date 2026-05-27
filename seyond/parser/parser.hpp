@@ -80,7 +80,6 @@ class Parser {
   Eigen::Matrix4f trans_;
 #endif
 
-  MathTables math_tables_;
   ParserParam param_;
   bool is_transform_ = false;
   bool is_started_ = false;
@@ -93,6 +92,7 @@ class Parser {
 template <typename T_PointCloud>
 Parser<T_PointCloud>::Parser(const ParserParam& param)
     : param_(param) {
+  MathTables::instance();  // initialize math tables
 #ifdef ENABLE_TRANSFORM
   Eigen::AngleAxisf current_rotation_x(param_.transform_param.roll, Eigen::Vector3f::UnitX());
   Eigen::AngleAxisf current_rotation_y(param_.transform_param.pitch, Eigen::Vector3f::UnitY());

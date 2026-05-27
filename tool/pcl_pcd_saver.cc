@@ -162,9 +162,9 @@ int main(int argc, char **argv) {
     auto point_cloud = driver.getPointCloud();
     if (point_cloud.get() != nullptr) {
       pcl::PointCloud<seyond::PointXYZIT>::Ptr cloud(new pcl::PointCloud<seyond::PointXYZIT>());
-      cloud->width = point_cloud->points_num;
+      cloud->width = point_cloud->pointsNum();
       cloud->height = 1;
-      cloud->points.resize(point_cloud->points_num);
+      cloud->points.resize(point_cloud->pointsNum());
       cloud->points.assign(point_cloud->points.begin(), point_cloud->points.end());
       cloud->is_dense = false;
       recordPCD(*cloud, point_cloud->timestamp, output_dir);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(seyond VERSION 1.0.7 LANGUAGES CXX)
+project(seyond VERSION 1.0.8 LANGUAGES CXX)
 
 option(BUILD_DEMO "Build demo" ON)
 option(BUILD_TOOL "Build tool" ON)
@@ -37,6 +37,7 @@ else()
 endif()
 
 if(WIN32)
+  list(APPEND EXTERNAL_LIBS ws2_32)
 else()
   if(DEFINED ENV{QNX_HOST} AND DEFINED ENV{QNX_TARGET})
     list(APPEND EXTERNAL_LIBS socket)

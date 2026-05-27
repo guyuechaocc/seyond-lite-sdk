@@ -239,6 +239,13 @@ inline void PcapSource::splitRawFile(bool check_type) {
     struct PcapPktHeader pcap_header;
     double pcap_time_us;
     int ret = pcapNext(reinterpret_cast<char *>(&pcap_header), sizeof(pcap_header));
+    if (pcap_header.caplen > sizeof(pcap_pkt_data_)) {
+      SY_LOG_ERROR("Packet caplen %u exceeds buffer size %zu, skip this packet", pcap_header.caplen,
+                   sizeof(pcap_pkt_data_));
+      // skip this packet
+      pcap_file_.seekg(pcap_header.caplen, std::ios::cur);
+      continue;
+    }
     if (ret == 0) {
       ret = pcapNext(pcap_pkt_data_, pcap_header.caplen);
     }

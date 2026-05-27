@@ -190,7 +190,7 @@ int main(int argc, char **argv) {
     auto point_cloud = driver.getPointCloud();
     if (point_cloud.get() != nullptr) {
       std::vector<PackPcdPoint> frame_data;
-      for (size_t i = 0; i < point_cloud->points_num; ++i) {
+      for (size_t i = 0; i < point_cloud->pointsNum(); ++i) {
         PackPcdPoint pcd_point;
         pcd_point.x = point_cloud->points[i].x;
         pcd_point.y = point_cloud->points[i].y;

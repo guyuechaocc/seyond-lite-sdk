@@ -86,7 +86,7 @@ class PriorityQueue {
   }
 
   inline bool full() {
-    return pq_.size() > max_q_len_;
+    return pq_.size() >= max_q_len_;
   }
 
   inline void clear() {

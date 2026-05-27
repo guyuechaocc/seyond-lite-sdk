@@ -40,7 +40,10 @@ class SyncQueue {
  public:
   SyncQueue() = default;
   ~SyncQueue() {
-    is_done_ = true;
+    {
+      std::lock_guard<std::mutex> lg(mtx_);
+      is_done_ = true;
+    }
     cv_.notify_all();
   }
   inline size_t push(const T& msg) {
