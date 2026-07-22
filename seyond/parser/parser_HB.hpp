@@ -197,10 +197,10 @@ void HBParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t 
     for (uint32_t ch = 0; ch < HBChannelNumber; ch++) {
       for (uint32_t m = 0; m < return_number; m++) {
         // inside fov
-        if (angles[ch].h_angle < HBFovTopLeftAngle || angles[ch].h_angle > HBFovTopRightAngle ||
-            angles[ch].v_angle < HBFovTopLowAngle || angles[ch].v_angle > HBFovTopHighAngle) {
-          continue;
-        }
+        // if (angles[ch].h_angle < HBFovTopLeftAngle || angles[ch].h_angle > HBFovTopRightAngle ||
+        //     angles[ch].v_angle < HBFovTopLowAngle || angles[ch].v_angle > HBFovTopHighAngle) {
+        //   continue;
+        // }
 
         const HBCoChannelPoint &pt = block->points[ch + (m << kInnoCompactChannelNumberBit)];
 

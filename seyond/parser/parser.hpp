@@ -170,7 +170,9 @@ void Parser<T_PointCloud>::processInnoDataPacket(const uint8_t* pkt, size_t size
 
 template <typename T_PointCloud>
 void Parser<T_PointCloud>::resetPointCloud() {
-  point_cloud_->points.clear();
+  if (point_cloud_.get() != nullptr) {
+    point_cloud_->points.clear();
+  }
   is_started_ = false;
 }
 

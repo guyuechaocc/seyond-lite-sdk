@@ -105,9 +105,12 @@ class PcapSource : public Source {
   std::string pcap_filter_str_;
   bpf_program filter_;
   PcapBuffer cache_[PCAP_CACHE_LENGTH];
+
+  in_addr_t expected_src_ip_{0};
 };
 
 inline PcapSource::PcapSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
+  expected_src_ip_ = inet_addr(source_param_.source_ip.c_str());
 }
 
 inline PcapSource::~PcapSource() {
@@ -251,7 +254,7 @@ inline void PcapSource::splitRawFile(bool check_type) {
     addr.s_addr = ip_header->saddr;
 
     if (ip_header->protocol != IPPROTO_UDP ||
-        inet_ntoa(addr) != source_param_.source_ip) {
+        expected_src_ip_ != addr.s_addr) {
       continue;
     }
 

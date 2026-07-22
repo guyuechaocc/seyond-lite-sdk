@@ -71,6 +71,7 @@ int main(int argc, char **argv) {
   if (cmd_parser.getOptionValue("--hv-table", "-t", value)) {
     param.parser_param.hv_table_file = value;
   }
+  param.config.enable_message_callback = true;
 
   // (1) Set log level and callback
   seyond::Logger::getInstance().setLogLevel(seyond::LogLevel::LOG_LEVEL_DEBUG);

@@ -46,6 +46,10 @@ enum SourceType {
 };
 
 inline bool isOnlineSource(SourceType source_type) {
+  return source_type == ONLINE || source_type == PCAP_ONLINE || source_type == ONLINE_NO_HTTP;
+}
+
+inline bool isLidarOnlineSource(SourceType source_type) {
   return source_type == ONLINE || source_type == PCAP_ONLINE;
 }
 

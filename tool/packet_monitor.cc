@@ -116,7 +116,7 @@ void histogram(int bins) {
   }
 }
 
-void print_status(uint16_t sub_seq) {
+void print_status() {
   std::string record_info;
   record_info += seyond::getTimestampNow();
   record_info += ",";
@@ -162,17 +162,6 @@ void print_status(uint16_t sub_seq) {
   scan_frame_number = 0;
 
   // Packet Loss Rate
-  if (sub_seq < cur_start_sub_seq || cur_start_sub_seq == 0) {
-    if (cur_start_sub_seq == 0) {
-      total_expected_packets_count += sub_seq;
-    } else {
-      total_expected_packets_count += 65536 - cur_start_sub_seq + sub_seq;
-    }
-    cur_start_sub_seq = sub_seq;
-  }
-
-  total_expected_packets_count += sub_seq - cur_start_sub_seq;
-  cur_start_sub_seq = sub_seq;
   double packet_loss_rate =
       1.0 - static_cast<double>(received_packets_count) / static_cast<double>(total_expected_packets_count + 1);
   SY_LOG_INFO("Total Packet Loss Rate: %.4f%% [%lu/%lu]", packet_loss_rate * 100, received_packets_count,
@@ -256,14 +245,12 @@ void quality_monitor(const uint8_t* buf, size_t size) {
 
   if (cur_start_sub_seq == -1) {
     cur_start_sub_seq = sub_seq;
-  }
-
-  if (sub_seq < cur_start_sub_seq || cur_start_sub_seq == 0) {
-    if (cur_start_sub_seq == 0) {
-      total_expected_packets_count += sub_seq;
-    } else {
-      total_expected_packets_count += 65536 - cur_start_sub_seq + sub_seq;
-    }
+  } else if (sub_seq < cur_start_sub_seq) {
+    // sub_seq wrapped around
+    total_expected_packets_count += 65536 - cur_start_sub_seq + sub_seq;
+    cur_start_sub_seq = sub_seq;
+  } else {
+    total_expected_packets_count += sub_seq - cur_start_sub_seq;
     cur_start_sub_seq = sub_seq;
   }
 
@@ -303,13 +290,13 @@ void quality_monitor(const uint8_t* buf, size_t size) {
   }
 
   if (static_cast<int32_t>(frame_number) == window_size) {
-    print_status(sub_seq);
+    print_status();
   }
 }
 
 static void shutdown_callback(int sig) {
   force_stop = true;
-  print_status(last_sub_seq);
+  print_status();
   SY_LOG_INFO("Ctrl-C received, shutting down...");
   if (record_log) {
     log_file.close();
@@ -431,7 +418,7 @@ int main(int argc, char **argv) {
       }
       driver.freePointCloud(point_cloud);
     } else if (driver.isSourceExitRecv()) {
-      print_status(last_sub_seq);
+      print_status();
       SY_LOG_INFO("Source exit");
       break;
     }
@@ -440,7 +427,7 @@ int main(int argc, char **argv) {
       auto elapsed_seconds = std::chrono::duration_cast<std::chrono::seconds>(current_time - start_time).count();
       if (elapsed_seconds >= timeout) {
         force_stop = true;
-        print_status(last_sub_seq);
+        print_status();
         SY_LOG_INFO("Timeout %d seconds reached, exit", timeout);
         break;
       }

@@ -161,9 +161,12 @@ class PcapSource : public Source {
   char pcap_pkt_data_[65536]{0};
   PcapBuffer cache_[64];
   PcapHeader pcap_file_header_;
+
+  uint32_t expected_src_ip_{0};
 };
 
 inline PcapSource::PcapSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
+  expected_src_ip_ = inet_addr(source_param_.source_ip.c_str());
 }
 
 inline PcapSource::~PcapSource() {
@@ -237,7 +240,7 @@ inline void PcapSource::splitRawFile(bool check_type) {
   size_t kMaxReadSize = 65536;
   while (!to_exit_recv_) {
     struct PcapPktHeader pcap_header;
-    double pcap_time_us;
+    double pcap_time_us = 0.0;
     int ret = pcapNext(reinterpret_cast<char *>(&pcap_header), sizeof(pcap_header));
     if (pcap_header.caplen > sizeof(pcap_pkt_data_)) {
       SY_LOG_ERROR("Packet caplen %u exceeds buffer size %zu, skip this packet", pcap_header.caplen,
@@ -278,7 +281,7 @@ inline void PcapSource::splitRawFile(bool check_type) {
       }
 
       if (ret == -3 || ret == -1) {
-        SY_LOG_ERROR("Failed to read raw file: %s", source_param_.raw_file.c_str());
+        SY_LOG_ERROR("Failed to read pcap file: %s", source_param_.pcap_file.c_str());
         to_exit_recv_ = true;
         std::shared_ptr<Buffer> pkt = cb_get_pkt_(kMaxReadSize);
         pkt->setStatusCode(ProducerStatus::PRODUCER_STATUS_EXIT);
@@ -327,8 +330,7 @@ inline void PcapSource::splitRawFile(bool check_type) {
 
     struct in_addr addr;
     addr.s_addr = ip_header->saddr;
-    if (ip_header->version != 4 || ip_header->protocol != IPPROTO_UDP ||
-        inet_ntoa(addr) != source_param_.source_ip) {
+    if (ip_header->version != 4 || ip_header->protocol != IPPROTO_UDP || expected_src_ip_ != addr.s_addr) {
       continue;
     }
 

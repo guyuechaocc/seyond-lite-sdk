@@ -116,7 +116,7 @@ class LidarDriver {
   std::atomic<bool> init_flag_;
   std::atomic<bool> start_flag_;
 
-  bool source_exit_status_;
+  std::atomic<bool> source_exit_status_;
 
   PriorityQueue misorder_queue_;
   bool is_first_packet_;
@@ -126,7 +126,7 @@ class LidarDriver {
 
   std::condition_variable pkt_wait_cv_;
   std::mutex pkt_wait_mutex_;
-  bool is_waiting_for_packet_;
+  std::atomic<bool> is_waiting_for_packet_;
 };
 
 template <typename T_PointCloud>
@@ -223,7 +223,7 @@ void LidarDriver<T_PointCloud>::publishFrame() {
 
 template <typename T_PointCloud>
 bool LidarDriver<T_PointCloud>::getParamsFromServer(DriverParam &param) {
-  if (!isOnlineSource(param.source_type)) {
+  if (!isLidarOnlineSource(param.source_type)) {
     return true;
   }
   SY_LOG_INFO("Get lidar info from server(%s:%d)",
@@ -257,13 +257,14 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
   }
 
   // http client
-  if (isOnlineSource(driver_param_.source_type)) {
+  if (isLidarOnlineSource(driver_param_.source_type)) {
     if (http_client_ptr_.get() == nullptr) {
       http_client_ptr_ = std::make_shared<HttpClient>(driver_param_);
     }
     if (!getParamsFromServer(driver_param_)) {
       SY_LOG_ERROR("Failed to get params from server(%s:%d)",
                    driver_param_.source_param.source_ip.c_str(), driver_param_.source_param.source_port);
+      http_client_ptr_.reset();
       return false;
     }
     int32_t pcs_enabled = 0;
@@ -320,7 +321,7 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
   parser_ptr_->regCallback(
       std::bind(&LidarDriver<T_PointCloud>::publishFrame, this));
 
-  if (driver_param_.source_type == SourceType::ONLINE) {
+  if (isLidarOnlineSource(driver_param_.source_type)) {
     std::vector<uint8_t> hv_table_content;
     if (recordHVTable(hv_table_content)) {
       parser_ptr_->initTableItem(hv_table_content.data(), hv_table_content.size());
@@ -338,6 +339,7 @@ bool LidarDriver<T_PointCloud>::init(DriverParam& param) {
     SY_LOG_ERROR("Failed to init source");
     source_ptr_.reset();
     parser_ptr_.reset();
+    http_client_ptr_.reset();
     return false;
   }
 
@@ -409,7 +411,7 @@ void LidarDriver<T_PointCloud>::packetPut(std::shared_ptr<Buffer> pkt, bool pref
       // wait for all packets to be processed
       {
         std::unique_lock<std::mutex> lock(pkt_wait_mutex_);
-        pkt_wait_cv_.wait(lock, [this]() { return is_waiting_for_packet_; });
+        pkt_wait_cv_.wait(lock, [this]() { return is_waiting_for_packet_.load(); });
       }
 #ifdef ENABLE_CUDA
       parser_ptr_->cudaDecodePacketData();
@@ -496,7 +498,7 @@ void LidarDriver<T_PointCloud>::packetPut(std::shared_ptr<Buffer> pkt, bool pref
       if (pkt_buf.idx + 3 < expected_idx_) {
         misorder_count_ += 1;
         if (misorder_count_ > 5) {
-          SY_LOG_ERROR("Lidar may be rebooted, reset the index");
+          SY_LOG_WARN("Lidar may be rebooted, reset the index");
           misorder_count_ = 0;
           is_first_packet_ = true;
           misorder_queue_.clear();
@@ -613,8 +615,6 @@ void LidarDriver<T_PointCloud>::processMessagePacket(std::shared_ptr<Buffer> pkt
   }
   uint32_t data_header_size = header->common.size - msg_size;
   InnoMessageHeader *msg_header = reinterpret_cast<InnoMessageHeader *>(pkt->buf() + data_header_size);
-  uint32_t content_size = msg_size - sizeof(InnoMessageHeader);
-  std::string content(reinterpret_cast<const char *>(msg_header) + sizeof(InnoMessageHeader), content_size - 1);
 
   if (msg_header->code == INNO_MESSAGE_CODE_NEW_START) {
     if (is_waiting_for_packet_) {
@@ -628,8 +628,14 @@ void LidarDriver<T_PointCloud>::processMessagePacket(std::shared_ptr<Buffer> pkt
     return;
   }
 
+  uint32_t content_size = msg_size - sizeof(InnoMessageHeader);
+  if (content_size == 0) {
+    return;
+  }
+  std::string content(reinterpret_cast<const char *>(msg_header) + sizeof(InnoMessageHeader), content_size - 1);
+
   content = "Remote(" + driver_param_.source_param.source_ip + "): " + content;
-  if (content[content.size() - 1] == '\n') {
+  if (content.back() == '\n') {
     content.pop_back();
   }
   if (msg_header->level <= INNO_MESSAGE_LEVEL_ERROR) {

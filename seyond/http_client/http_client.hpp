@@ -84,16 +84,18 @@ inline HttpClient::HttpClient(const DriverParam& param) :
 }
 
 inline httplib::Result HttpClient::sendRequest(const char* path) {
-  for (uint32_t i = 0; i < driver_param_.config.http_request_retry_times; ++i) {
+  for (uint32_t i = 0; i <= driver_param_.config.http_request_retry_times; ++i) {
     auto res = client_.Get(path);
     if (res && res->status == 200) {
       return res;
     }
-    SY_LOG_WARN("HTTP GET request to [%s] failed, retrying[%d/%d]...", path, i + 1,
-                driver_param_.config.http_request_retry_times);
     if (i == 0) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+      SY_LOG_WARN("HTTP GET request to [%s] failed", path);
+    } else {
+      SY_LOG_WARN("HTTP GET request to [%s] failed, retrying[%d/%d]...", path, i,
+                driver_param_.config.http_request_retry_times);
     }
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
   }
   return {};
 }
@@ -339,7 +341,6 @@ inline bool HttpClient::safeStoi(const std::string& str, int32_t& value) {
     return true;
   } catch (const std::exception& e) {
     SY_LOG_ERROR("Failed to parse integer from string: [%s], error: %s", str.c_str(), e.what());
-    return false;
   }
   return false;
 }
@@ -397,9 +398,8 @@ inline bool HttpClient::upgradeFirmware(const std::string &file_path) {
     } else {
       SY_LOG_ERROR("Failed to upgrade firmware, no response");
     }
-    return false;
   }
-  return true;
+  return false;
 }
 
 }  // namespace seyond

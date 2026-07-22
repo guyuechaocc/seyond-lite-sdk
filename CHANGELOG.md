@@ -1,5 +1,18 @@
 # CHANGELOG 
 
+## [v1.0.9] (2026-07-09)
+
+### Changed
+- Remove HB Lidar Fov filtering.
+
+### Fixed
+- Added isLidarOnlineSource preserving orignal semantics; isOnlineSource now includes ONLINE_NO_HTTP source types.
+- Changed source_exit_status_ and is_waiting_for_packet_ to atomic variables to fix potential thread safety issues in lidar driver.
+- Added null check in resetPointCLoud() to avoid potential null pointer dereference in parser.
+- Removed inet_ntoa() call in PcapSource and replaced with direct uint32_t comparison for source IP filtering to fix potential thread safety issues and improve performance.
+- Fixed http_request_retry_times semantic error.
+
+
 ## [v1.0.8] (2026-05-27)
 
 ### Added
