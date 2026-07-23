@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, master, ci/github-actions]
+    branches: [main, master]
   pull_request:
   release:
     types: [published]
