@@ -1,0 +1,113 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master, ci/github-actions]
+  pull_request:
+  release:
+    types: [published]
+
+jobs:
+  build-linux:
+    name: Linux x86_64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: make
+      - name: Collect artifacts
+        run: |
+          mkdir -p artifact
+          cp -r example artifact/
+          cp -r tool artifact/
+          cp -r lib artifact/ 2>/dev/null || true
+          cp -r seyond artifact/
+          cp -r CHANGELOG.md LICENSE README.md README_CN.md artifact/ 2>/dev/null || true
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: artifact/
+
+  build-linux-arm64:
+    name: Linux ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross-compiler
+        run: sudo apt-get install -y crossbuild-essential-arm64
+      - name: Build (cross-compile)
+        run: make arm_cross
+      - name: Collect artifacts
+        run: |
+          mkdir -p artifact
+          cp -r example artifact/
+          cp -r tool artifact/
+          cp -r lib artifact/ 2>/dev/null || true
+          cp -r seyond artifact/
+          cp -r CHANGELOG.md LICENSE README.md README_CN.md artifact/ 2>/dev/null || true
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64
+          path: artifact/
+
+  build-windows-mingw:
+    name: Windows MinGW
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get install -y gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
+      - name: Build (cross-compile)
+        run: make mingw64
+      - name: Collect artifacts
+        run: |
+          mkdir -p artifact
+          cp -r example artifact/
+          cp -r tool artifact/
+          cp -r lib artifact/ 2>/dev/null || true
+          cp -r seyond artifact/
+          cp -r CHANGELOG.md LICENSE README.md README_CN.md artifact/ 2>/dev/null || true
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-mingw
+          path: artifact/
+
+  build-windows-msvc:
+    name: Windows MSVC
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (CMake)
+        run: cmake -B build -G "Visual Studio 17 2022" -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifact -Force | Out-Null
+          Copy-Item -Path example -Destination artifact/example -Recurse -Force
+          Copy-Item -Path tool -Destination artifact/tool -Recurse -Force
+          if (Test-Path lib) { Copy-Item -Path lib -Destination artifact/lib -Recurse -Force }
+          Copy-Item -Path seyond -Destination artifact/seyond -Recurse -Force
+          @( "CHANGELOG.md","LICENSE","README.md","README_CN.md" ) | % {
+            if (Test-Path $_) { Copy-Item $_ -Destination artifact/ -Force }
+          }
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msvc
+          path: artifact/
