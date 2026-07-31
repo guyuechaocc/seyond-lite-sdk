@@ -13,6 +13,7 @@
 - Robin-W
 - Robin-E1X
 - Robin-E2X
+- Robin-E2
 - Hummingbird-D1
 
 # 支持的操作系统

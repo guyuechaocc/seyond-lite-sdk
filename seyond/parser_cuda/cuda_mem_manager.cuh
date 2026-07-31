@@ -45,8 +45,8 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 namespace seyond {
 
-static const uint32_t MaxBlockNumber = 40000;
-static const uint32_t MaxPointNumber = 320000;
+static const uint32_t MaxBlockNumber = 100000;
+static const uint32_t MaxPointNumber = 900000;
 
 template <typename T_Header, typename T_Point, typename T_OutputPoint>
 class CudaMemManager {
@@ -136,6 +136,16 @@ class CudaMemManager {
     }
 
     return 0;
+  }
+
+  bool checkCapacity(uint32_t requested_blocks, uint32_t points_per_block) {
+    if (requested_blocks + block_number_ > max_block_number_ ||
+        requested_blocks * points_per_block + point_number_ > max_point_number_) {
+      SY_LOG_ERROR("Requested blocks exceed maximum capacity: %u requested, %u available, %u points per block",
+                   requested_blocks, max_block_number_ - block_number_, points_per_block);
+      return false;
+    }
+    return true;
   }
 
   int32_t copyToDevice() {

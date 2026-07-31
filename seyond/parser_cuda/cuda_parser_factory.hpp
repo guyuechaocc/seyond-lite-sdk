@@ -41,6 +41,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <seyond/parser_cuda/cuda_parser_FK.cuh>
 #include <seyond/parser_cuda/cuda_parser_RELT.cuh>
 #include <seyond/parser_cuda/cuda_parser_RE2X.cuh>
+#include <seyond/parser_cuda/cuda_parser_RE2.cuh>
 #include <seyond/parser_cuda/cuda_parser_HB.cuh>
 
 namespace seyond {
@@ -62,6 +63,9 @@ class CudaParserFactory {
         break;
       case ROBIN_E2X:
         source_ptr = std::make_shared<RE2XCudaParser<T_PointCloud>>(param);
+        break;
+      case ROBIN_E2:
+        source_ptr = std::make_shared<RE2CudaParser<T_PointCloud>>(param);
         break;
       case HUMMINGBIRD_D1:
         source_ptr = std::make_shared<HBCudaParser<T_PointCloud>>(param);

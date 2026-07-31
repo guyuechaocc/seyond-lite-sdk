@@ -153,6 +153,10 @@ void RWGCudaParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
       break;
   }
 
+  if (!cuda_mem_manager_ptr_->checkCapacity(pkt->item_number, RWGChannelNumber * return_number)) {
+    return;
+  }
+
   // Store return_number in cuda_mem_manager_ptr_ for use in CUDA kernel
   cuda_mem_manager_ptr_->return_number_ = return_number;
 
@@ -416,7 +420,7 @@ __global__ void rwgDecodeKernel(
     }
     if (h_angles[ch] >= 0) {
         y = t * sinf(h_angle_rad);
-        z = t * cos(h_angle_rad);
+        z = t * cosf(h_angle_rad);
     } else {
         y = -t * sinf(-h_angle_rad);
         z = t * cosf(-h_angle_rad);

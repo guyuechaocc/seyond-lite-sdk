@@ -177,6 +177,13 @@ void FKCudaParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, siz
       break;
   }
 
+  if (!cuda_mem_manager_ptr_->checkCapacity(pkt->item_number, FKChannelNumber * return_number)) {
+    return;
+  }
+
+  // Store return_number in cuda_mem_manager_ptr_ for use in CUDA kernel
+  cuda_mem_manager_ptr_->return_number_ = return_number;
+
   // Falcon K
   const InnoBlock *block =
       reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(FKDataPacket) + v2_offset);

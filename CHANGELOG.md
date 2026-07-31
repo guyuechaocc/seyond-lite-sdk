@@ -1,4 +1,12 @@
-# CHANGELOG 
+# CHANGELOG
+
+## [v1.0.10] (2026-07-31)
+### Added
+- Support Robin-E2 lidar.
+
+### Fixed
+- Fix Falcon-K cuda parser return_number error.
+
 
 ## [v1.0.9] (2026-07-09)
 

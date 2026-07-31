@@ -75,8 +75,8 @@ typedef struct {
   /* The output from the FalconK LiDAR does not include the extend_reserved field, which is
                                   inserted by the client SDK */
   uint32_t extend_reserved[4];
-} RE2DataPacket;
-static_assert(sizeof(RE2DataPacket) == 70, "RE2DataPacket size mismatch");
+} RE2XDataPacket;
+static_assert(sizeof(RE2XDataPacket) == 70, "RE2XDataPacket size mismatch");
 
 typedef struct {
   /* polygon angle, 0 is straight forward,
@@ -94,30 +94,30 @@ typedef struct {
   uint16_t in_roi : 2;
   uint16_t facet : 3;
   uint16_t reserved_flags : 2; /* all 0 */
-} RE2BlockHeader;
-static_assert(sizeof(RE2BlockHeader) == 10, "RE2BlockHeader size mismatch");
+} RE2XBlockHeader;
+static_assert(sizeof(RE2XBlockHeader) == 10, "RE2XBlockHeader size mismatch");
 
 typedef struct {
   uint32_t refl : 12;    /* reflectance or intensity robin 1-4095  */
   uint32_t radius : 18;         /* distance in distance unit, distance unit:1/400m, range [0, 655.35m] */
   uint32_t is_2nd_return: 1;    /* RWG: 1: possible dusy point, 0: normal point*/
   uint32_t firing: 1;           /* 0: weak, 1: strong */
-} RE2CoChannelPoint;
-static_assert(sizeof(RE2CoChannelPoint) == 4, "RE2CoChannelPoint size mismatch");
+} RE2XCoChannelPoint;
+static_assert(sizeof(RE2XCoChannelPoint) == 4, "RE2XCoChannelPoint size mismatch");
 
 typedef struct {
-  RE2BlockHeader header;
-  RE2CoChannelPoint points[0];
-} RE2Block;
-static_assert(sizeof(RE2Block) == 10, "RE2Block size mismatch");
+  RE2XBlockHeader header;
+  RE2XCoChannelPoint points[0];
+} RE2XBlock;
+static_assert(sizeof(RE2XBlock) == 10, "RE2XBlock size mismatch");
 
 #pragma pack(pop)
 
-static const uint32_t RE2ChannelNumber = kInnoCompactChannelNumber;
-static const int32_t RE2MaxSetNumber = 24;
+static const uint32_t RE2XChannelNumber = kInnoCompactChannelNumber;
+static const int32_t RE2XMaxSetNumber = 24;
 
-static const int32_t RE2FovTopLeftAngle = static_cast<int32_t>(-60.0 * kInnoAngleUnitPerDegree);
-static const int32_t RE2FovTopRightAngle = static_cast<int32_t>(60.0 * kInnoAngleUnitPerDegree);
+static const int32_t RE2XFovTopLeftAngle = static_cast<int32_t>(-60.0 * kInnoAngleUnitPerDegree);
+static const int32_t RE2XFovTopRightAngle = static_cast<int32_t>(60.0 * kInnoAngleUnitPerDegree);
 
 
 
@@ -137,10 +137,10 @@ class RE2XParser : public Parser<T_PointCloud> {
 
  private:
   void initCorrections();
-  void calculateAngles(const RE2BlockHeader& block_header);
+  void calculateAngles(const RE2XBlockHeader& block_header);
 
-  InnoBlockAngles hv_table_[kPolygonMaxFacets][kPolygonTableSize][RE2MaxSetNumber][kMaxReceiverInSet];
-  InnoBlockAngles angles[RE2ChannelNumber];
+  InnoBlockAngles hv_table_[kPolygonMaxFacets][kPolygonTableSize][RE2XMaxSetNumber][kMaxReceiverInSet];
+  InnoBlockAngles angles[RE2XChannelNumber];
   int8_t nps_adjustment_[kHTableSize][kXYZSize];
 };
 
@@ -163,7 +163,7 @@ bool RE2XParser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t size
 
 template <typename T_PointCloud>
 void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t size) {
-  const RE2DataPacket* pkt = reinterpret_cast<const RE2DataPacket*>(packet);
+  const RE2XDataPacket* pkt = reinterpret_cast<const RE2XDataPacket*>(packet);
   double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
 
 
@@ -189,28 +189,28 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
   }
 
   // Generic
-  const RE2Block *block =
-      reinterpret_cast<const RE2Block *>(reinterpret_cast<const char *>(pkt) + sizeof(RE2DataPacket));
+  const RE2XBlock *block =
+      reinterpret_cast<const RE2XBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(RE2XDataPacket));
   for (uint32_t i = 0; i < pkt->item_number;
-       i++, block = reinterpret_cast<const RE2Block *>(reinterpret_cast<const char *>(block) + unit_size)) {
+       i++, block = reinterpret_cast<const RE2XBlock *>(reinterpret_cast<const char *>(block) + unit_size)) {
     // get angles
     calculateAngles(block->header);
 
-    for (uint32_t ch = 0; ch < RE2ChannelNumber; ch++) {
+    for (uint32_t ch = 0; ch < RE2XChannelNumber; ch++) {
       for (uint32_t m = 0; m < return_number; m++) {
         // inside fov
-        if (angles[ch].h_angle < RE2FovTopLeftAngle || angles[ch].h_angle > RE2FovTopRightAngle) {
+        if (angles[ch].h_angle < RE2XFovTopLeftAngle || angles[ch].h_angle > RE2XFovTopRightAngle) {
           continue;
         }
 
-        const RE2CoChannelPoint &pt = block->points[ch + (m << kInnoCompactChannelNumberBit)];
+        const RE2XCoChannelPoint &pt = block->points[ch + (m << kInnoCompactChannelNumberBit)];
 
         // no echo
         if (pt.radius == 0) {
           continue;
         }
 
-        uint32_t scan_id = block->header.scan_id * RE2ChannelNumber + ch;
+        uint32_t scan_id = block->header.scan_id * RE2XChannelNumber + ch;
 
         float x;
         float y;
@@ -294,7 +294,7 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
 }
 
 template <typename T_PointCloud>
-void RE2XParser<T_PointCloud>::calculateAngles(const RE2BlockHeader &block_header) {
+void RE2XParser<T_PointCloud>::calculateAngles(const RE2XBlockHeader &block_header) {
   int polygon_mod = block_header.p_angle;
   int facet_num = block_header.facet;
   int set_num = block_header.scan_id;
@@ -315,8 +315,8 @@ void RE2XParser<T_PointCloud>::calculateAngles(const RE2BlockHeader &block_heade
 
   b11 = &hv_table_[facet_num][h_idx][set_num][0];
   // Perform interpolation for each receiver
-  for (uint32_t r = 0; r < RE2ChannelNumber; r++, b11++) {
-    b12 = b11 + RE2MaxSetNumber * RE2ChannelNumber;
+  for (uint32_t r = 0; r < RE2XChannelNumber; r++, b11++) {
+    b12 = b11 + RE2XMaxSetNumber * RE2XChannelNumber;
 
     int32_t temp;
     temp = b11->h_angle * h_offset2 + b12->h_angle * h_offset;
@@ -329,7 +329,7 @@ void RE2XParser<T_PointCloud>::calculateAngles(const RE2BlockHeader &block_heade
 
 template <typename T_PointCloud>
 void RE2XParser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) {
-  size_t expected_size = sizeof(RE2DataPacket) + sizeof(InnoAngleHVTableHeader) + sizeof(hv_table_) + 512;
+  size_t expected_size = sizeof(RE2XDataPacket) + sizeof(InnoAngleHVTableHeader) + sizeof(hv_table_) + 512;
   if (table != nullptr && size < expected_size) {
     SY_LOG_ERROR("Invalid hv table size: %zu/%zu", size, expected_size);
     return;
@@ -345,13 +345,13 @@ void RE2XParser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) 
   std::memcpy(this->hv_table_pkt_.data(), table, size);
 
   using RE2XAnglehvTable =
-      InnoBlockAngles(&)[kPolygonMaxFacets][kPolygonTableSize][RE2MaxSetNumber][kMaxReceiverInSet];
+      InnoBlockAngles(&)[kPolygonMaxFacets][kPolygonTableSize][RE2XMaxSetNumber][kMaxReceiverInSet];
   RE2XAnglehvTable temp_table = reinterpret_cast<RE2XAnglehvTable>(
-      *const_cast<uint8_t *>(table + sizeof(RE2DataPacket) + sizeof(InnoAngleHVTableHeader)));
+      *const_cast<uint8_t *>(table + sizeof(RE2XDataPacket) + sizeof(InnoAngleHVTableHeader)));
 
   for (int i = 0; i < kPolygonMaxFacets; i++) {
     for (int j = 0; j < kPolygonTableSize; j++) {
-      for (int k = 0; k < RE2MaxSetNumber; k++) {
+      for (int k = 0; k < RE2XMaxSetNumber; k++) {
         for (int l = 0; l < kMaxReceiverInSet; l++) {
           hv_table_[i][j][k][l] = temp_table[i][j][k][l];
         }

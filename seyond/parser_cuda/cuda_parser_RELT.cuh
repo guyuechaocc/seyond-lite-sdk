@@ -166,6 +166,10 @@ void RELTCudaParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, s
       break;
   }
 
+  if (!cuda_mem_manager_ptr_->checkCapacity(pkt->item_number, RELTChannelNumber * return_number)) {
+    return;
+  }
+
   // Store return_number in cuda_mem_manager_ptr_ for use in CUDA kernel
   cuda_mem_manager_ptr_->return_number_ = return_number;
 
@@ -436,7 +440,7 @@ __global__ void reltDecodeKernel(
     }
     if (h_angles[ch] >= 0) {
         y = t * sinf(h_angle_rad);
-        z = t * cos(h_angle_rad);
+        z = t * cosf(h_angle_rad);
     } else {
         y = -t * sinf(-h_angle_rad);
         z = t * cosf(-h_angle_rad);

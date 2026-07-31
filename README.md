@@ -14,6 +14,7 @@ The **seyond-lite-sdk** supports the following radars:
 - Robin-W
 - Robin-E1X
 - Robin-E2X
+- Robin-E2
 - Hummingbird-D1
 
 # Supported Operating Systems

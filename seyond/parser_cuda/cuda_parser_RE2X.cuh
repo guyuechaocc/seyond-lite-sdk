@@ -93,8 +93,8 @@ class RE2XCudaParser : public CudaParser<T_PointCloud> {
   private:
     void initCorrections();
 
-    InnoBlockAngles hv_table_[kPolygonMaxFacets][kPolygonTableSize][RE2MaxSetNumber][kMaxReceiverInSet];
-    InnoBlockAngles angles[RE2ChannelNumber];
+    InnoBlockAngles hv_table_[kPolygonMaxFacets][kPolygonTableSize][RE2XMaxSetNumber][kMaxReceiverInSet];
+    InnoBlockAngles angles[RE2XChannelNumber];
     int8_t nps_adjustment_[kHTableSize][kXYZSize];
     std::unique_ptr<CudaMemManager<RE2XRawBlockHeader, RE2XRawChannelPoint, typename T_PointCloud::PointT>> cuda_mem_manager_ptr_;
 };
@@ -122,7 +122,7 @@ bool RE2XCudaParser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t 
 
 template <typename T_PointCloud>
 void RE2XCudaParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t size) {
-  const RE2DataPacket* pkt = reinterpret_cast<const RE2DataPacket*>(packet);
+  const RE2XDataPacket* pkt = reinterpret_cast<const RE2XDataPacket*>(packet);
 
   this->checkAndPublishFrame(packet);
 
@@ -145,14 +145,18 @@ void RE2XCudaParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, s
       break;
   }
 
+  if (!cuda_mem_manager_ptr_->checkCapacity(pkt->item_number, RE2XChannelNumber * return_number)) {
+    return;
+  }
+
   // Store return_number in cuda_mem_manager_ptr_ for use in CUDA kernel
   cuda_mem_manager_ptr_->return_number_ = return_number;
 
   // Generic
-  const RE2Block *block =
-      reinterpret_cast<const RE2Block *>(reinterpret_cast<const char *>(pkt) + sizeof(RE2DataPacket));
+  const RE2XBlock *block =
+      reinterpret_cast<const RE2XBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(RE2XDataPacket));
   for (uint32_t i = 0; i < pkt->item_number;
-       i++, block = reinterpret_cast<const RE2Block *>(reinterpret_cast<const char *>(block) + unit_size)) {
+       i++, block = reinterpret_cast<const RE2XBlock *>(reinterpret_cast<const char *>(block) + unit_size)) {
     RE2XRawBlockHeader &raw_block_header = cuda_mem_manager_ptr_->headers_[cuda_mem_manager_ptr_->block_number_];
     raw_block_header.ts_start_us = pkt->common.ts_start_us;
     raw_block_header.p_angle = block->header.p_angle;
@@ -166,9 +170,9 @@ void RE2XCudaParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, s
 
     cuda_mem_manager_ptr_->block_number_++;
 
-    for (uint32_t ch = 0; ch < RE2ChannelNumber; ch++) {
+    for (uint32_t ch = 0; ch < RE2XChannelNumber; ch++) {
       for (uint32_t m = 0; m < return_number; m++) {
-        const RE2CoChannelPoint &pt = block->points[ch + (m << kInnoCompactChannelNumberBit)];
+        const RE2XCoChannelPoint &pt = block->points[ch + (m << kInnoCompactChannelNumberBit)];
 
         RE2XRawChannelPoint &raw_channel_point = cuda_mem_manager_ptr_->points_[cuda_mem_manager_ptr_->point_number_];
         raw_channel_point.radius = pt.radius;
@@ -228,7 +232,7 @@ void RE2XCudaParser<T_PointCloud>::cudaDecodePacketData() {
 
 template <typename T_PointCloud>
 void RE2XCudaParser<T_PointCloud>::initTableItem(const uint8_t* table, size_t size) {
-  size_t expected_size = sizeof(RE2DataPacket) + sizeof(InnoAngleHVTableHeader) + sizeof(hv_table_) + 512;
+  size_t expected_size = sizeof(RE2XDataPacket) + sizeof(InnoAngleHVTableHeader) + sizeof(hv_table_) + 512;
   if (table != nullptr && size < expected_size) {
     SY_LOG_ERROR("Invalid hv table size: %zu/%zu", size, expected_size);
     return;
@@ -243,14 +247,14 @@ void RE2XCudaParser<T_PointCloud>::initTableItem(const uint8_t* table, size_t si
   this->hv_table_pkt_.resize(size);
   std::memcpy(this->hv_table_pkt_.data(), table, size);
 
-  using RE2AnglehvTable =
-      InnoBlockAngles(&)[kPolygonMaxFacets][kPolygonTableSize][RE2MaxSetNumber][kMaxReceiverInSet];
-  RE2AnglehvTable temp_table = reinterpret_cast<RE2AnglehvTable>(
-      *const_cast<uint8_t *>(table + sizeof(RE2DataPacket) + sizeof(InnoAngleHVTableHeader)));
+  using RE2XAnglehvTable =
+      InnoBlockAngles(&)[kPolygonMaxFacets][kPolygonTableSize][RE2XMaxSetNumber][kMaxReceiverInSet];
+  RE2XAnglehvTable temp_table = reinterpret_cast<RE2XAnglehvTable>(
+      *const_cast<uint8_t *>(table + sizeof(RE2XDataPacket) + sizeof(InnoAngleHVTableHeader)));
 
   for (int i = 0; i < kPolygonMaxFacets; i++) {
     for (int j = 0; j < kPolygonTableSize; j++) {
-      for (int k = 0; k < RE2MaxSetNumber; k++) {
+      for (int k = 0; k < RE2XMaxSetNumber; k++) {
         for (int l = 0; l < kMaxReceiverInSet; l++) {
           hv_table_[i][j][k][l] = temp_table[i][j][k][l];
         }
@@ -291,7 +295,7 @@ __device__ void calculateRe2xAnglesDevice(
     
     using namespace seyond;
     
-    using HVTable4D = InnoBlockAngles[kPolygonMaxFacets][kPolygonTableSize][RE2MaxSetNumber][kMaxReceiverInSet];
+    using HVTable4D = InnoBlockAngles[kPolygonMaxFacets][kPolygonTableSize][RE2XMaxSetNumber][kMaxReceiverInSet];
     HVTable4D& table = *reinterpret_cast<HVTable4D*>(const_cast<uint8_t*>(hv_table));
 
     int polygon_mod = p_angle;
@@ -312,8 +316,8 @@ __device__ void calculateRe2xAnglesDevice(
 
     InnoBlockAngles *b11, *b12;
     b11 = &table[facet_num][h_idx][set_num_val][0];
-    for (uint32_t r = 0; r < RE2ChannelNumber; r++, b11++) {
-        b12 = b11 + RE2MaxSetNumber * RE2ChannelNumber;
+    for (uint32_t r = 0; r < RE2XChannelNumber; r++, b11++) {
+        b12 = b11 + RE2XMaxSetNumber * RE2XChannelNumber;
 
         int32_t temp;
         temp = b11->h_angle * h_offset2 + b12->h_angle * h_offset;
@@ -356,8 +360,8 @@ __global__ void re2xDecodeKernel(
     seyond::RE2XRawBlockHeader header = d_headers[block_idx];
     
     // Calculate angles for this block
-    int32_t h_angles[RE2ChannelNumber];
-    int32_t v_angles[RE2ChannelNumber];
+    int32_t h_angles[RE2XChannelNumber];
+    int32_t v_angles[RE2XChannelNumber];
     calculateRe2xAnglesDevice(d_hv_table, header.p_angle, header.facet, header.scan_id, h_angles, v_angles);
     
     // Get channel and multi-return index
@@ -365,14 +369,14 @@ __global__ void re2xDecodeKernel(
     uint32_t m = point_in_block % return_number;
     
     // Skip if channel out of range
-    if (ch >= RE2ChannelNumber) {
+    if (ch >= RE2XChannelNumber) {
         return;
     }
     
     // FOV filtering
     float h_angle_deg = static_cast<float>(h_angles[ch]) / kInnoAngleUnitPerDegree;
-    if (h_angle_deg < static_cast<float>(RE2FovTopLeftAngle) / kInnoAngleUnitPerDegree || 
-        h_angle_deg > static_cast<float>(RE2FovTopRightAngle) / kInnoAngleUnitPerDegree) {
+    if (h_angle_deg < static_cast<float>(RE2XFovTopLeftAngle) / kInnoAngleUnitPerDegree || 
+        h_angle_deg > static_cast<float>(RE2XFovTopRightAngle) / kInnoAngleUnitPerDegree) {
         return;  // Outside FOV
     }
     
@@ -382,7 +386,7 @@ __global__ void re2xDecodeKernel(
     }
     
     // Calculate scan ID
-    uint32_t scan_id = header.scan_id * RE2ChannelNumber + ch;
+    uint32_t scan_id = header.scan_id * RE2XChannelNumber + ch;
 
     // Calculate Cartesian coordinates
     float h_angle_rad = h_angle_deg * M_PI / 180.0;
@@ -402,7 +406,7 @@ __global__ void re2xDecodeKernel(
     }
     if (h_angles[ch] >= 0) {
         y = t * sinf(h_angle_rad);
-        z = t * cos(h_angle_rad);
+        z = t * cosf(h_angle_rad);
     } else {
         y = -t * sinf(-h_angle_rad);
         z = t * cosf(-h_angle_rad);

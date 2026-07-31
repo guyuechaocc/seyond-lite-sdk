@@ -82,6 +82,7 @@ enum LidarType {
   ROBIN_W_GENERIC,
   ROBIN_E_LITE,
   ROBIN_E2X,
+  ROBIN_E2,
   HUMMINGBIRD_D1
 };
 
@@ -210,6 +211,7 @@ inline bool isTableItem(uint32_t item_type) {
          item_type == INNO_ROBINE_LITE_TYPE_ANGLEHV_TABLE ||
          item_type == INNO_FALCON_RING_ID_TABLE ||
          item_type == INNO_ROBINE2X_TYPE_ANGLEHV_TABLE ||
+         item_type == INNO_ROBINE2_TYPE_ANGLEHV_TABLE ||
          item_type == INNO_HB_ITEM_TYPE_ANGLEHV_TABLE;
 }
 
@@ -222,6 +224,7 @@ inline bool isCompactLidar(LidarType lidar_type) {
   return lidar_type == ROBIN_W_GENERIC ||
          lidar_type == ROBIN_E_LITE ||
          lidar_type == ROBIN_E2X ||
+         lidar_type == ROBIN_E2 ||
          lidar_type == HUMMINGBIRD_D1;
 }
 
@@ -234,6 +237,8 @@ inline LidarType itemToLidarType(uint32_t item_type) {
     return ROBIN_E_LITE;
   } else if (item_type == INNO_ROBINE2X_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return ROBIN_E2X;
+  } else if (item_type == INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD) {
+    return ROBIN_E2;
   } else if (item_type == INNO_HB_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return HUMMINGBIRD_D1;
   }
@@ -251,6 +256,8 @@ inline std::string lidarTypeToStr(LidarType lidar_type) {
       return "Robin_E1X";
     case ROBIN_E2X:
       return "Robin_E2X";
+    case ROBIN_E2:
+      return "Robin_E2";
     case HUMMINGBIRD_D1:
       return "Hummingbird_D1";
     default:
