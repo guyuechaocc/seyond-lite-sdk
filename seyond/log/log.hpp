@@ -38,6 +38,10 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <memory>
 #include <atomic>
 #include <utility>
+#include <string>
+#include <seyond/utils/sync_queue.hpp>
+#include <fstream>
+#include <thread>
 
 #ifdef _MSC_VER
 #define __FUNCTION_NAME__ __FUNCSIG__
@@ -100,6 +104,10 @@ inline const char *getLogLevelColor(enum LogLevel severity) {
   }
 }
 
+inline uint64_t getThreadId() {
+  return std::hash<std::thread::id>{}(std::this_thread::get_id());
+}
+
 inline const char *getTimestampNow() {
   thread_local char buf[32];
   uint64_t now =
@@ -123,9 +131,9 @@ inline const char *getTimestampNow() {
 inline void defaultLogCallback(enum LogLevel level, const char *file, int line, const char *function, const char *msg) {
   char line_buf[2048];
   std::snprintf(line_buf, sizeof(line_buf),
-    "%s [%s%s\033[0m] <%s:%d>: %s\n",
+    "%s [%s%s\033[0m] [%04" PRIu64 "] <%s:%d>: %s\n",
     getTimestampNow(), getLogLevelColor(level), getLogLevelName(level),
-    file, line, msg);
+    getThreadId() & 0xFFFF, file, line, msg);
   if (level < LOG_LEVEL_INFO) {
     std::cerr << line_buf;
   } else {
@@ -156,6 +164,10 @@ class Logger {
     log_level_.store(level, std::memory_order_relaxed);
   }
 
+  void getLogLevel(LogLevel &level) {
+    level = static_cast<LogLevel>(log_level_.load(std::memory_order_relaxed));
+  }
+
   using seyondLogCallback = std::function<void(enum LogLevel, const char *, int, const char *, const char *)>;
   using seyondLogCallbackPtr = std::shared_ptr<seyondLogCallback>;
 
@@ -172,6 +184,26 @@ class Logger {
     }
   }
 
+  void setLogFile(const std::string& filepath) {
+    if (!file_writer_) {
+      file_writer_ = std::make_shared<FileWriter>();
+    }
+    file_writer_->start(filepath);
+  }
+
+  void stopLogFile() {
+    if (file_writer_) {
+      file_writer_->stop();
+      file_writer_.reset();
+    }
+  }
+
+  void flushLogFile() {
+    if (file_writer_) {
+      file_writer_->flush();
+    }
+  }
+
   void logPrint(enum LogLevel level, const char *file, int line, const char *func, const char *format, ...) {
     if (level > log_level_.load(std::memory_order_relaxed)) {
       return;
@@ -180,19 +212,112 @@ class Logger {
     char msg[1024] = {0};
     va_list args;
     va_start(args, format);
-    vsnprintf(msg, sizeof(msg), format, args);
+    int needed = vsnprintf(msg, sizeof(msg), format, args);
     va_end(args);
+
+    if (needed >= static_cast<int>(sizeof(msg))) {
+      static const char trunc_tag[] = "...<trunc>";
+      char *dst = msg + sizeof(msg) - sizeof(trunc_tag);
+      std::memcpy(dst, trunc_tag, sizeof(trunc_tag));
+    }
 
     auto cb = std::atomic_load(&log_callback_);
     if (cb && *cb) {
       (*cb)(level, file, line, func, msg);
     }
+
+    if (file_writer_) {
+      char line_buf[2048];
+      std::snprintf(line_buf, sizeof(line_buf),
+        "%s [%s] [%04" PRIu64 "] <%s:%d>: %s",
+        getTimestampNow(), getLogLevelName(level), getThreadId() & 0xFFFF, file, line, msg);
+      file_writer_->push(std::string(line_buf));
+    }
   }
 
  private:
+  class FileWriter {
+   public:
+    FileWriter() : is_running_(false) {}
+    ~FileWriter() { stop(); }
+
+    void start(const std::string& filepath) {
+      std::lock_guard<std::mutex> lg(mtx_);
+      if (is_running_) return;
+
+      file_.open(filepath, std::ios::app | std::ios::binary);
+      if (!file_.is_open()) {
+        return;
+      }
+
+      is_running_ = true;
+      writer_thread_ = std::thread([this] { this->writeLoop(); });
+    }
+
+    void stop() {
+      {
+        std::lock_guard<std::mutex> lg(mtx_);
+        if (!is_running_) return;
+        is_running_ = false;
+        log_queue_.push("");  // Push an empty string to wake up the writer thread if it's waiting
+      }
+      if (writer_thread_.joinable()) {
+        writer_thread_.join();
+      }
+      if (file_.is_open()) {
+        file_.flush();
+        file_.close();
+      }
+    }
+
+    void flush() {
+      std::lock_guard<std::mutex> lg(file_mtx_);
+      if (file_.is_open()) {
+        file_.flush();
+      }
+    }
+
+    void push(const std::string& log_line) {
+      log_queue_.push(log_line);
+    }
+
+   private:
+    void writeLoop() {
+      std::string line;
+      while (true) {
+        line = log_queue_.popWait();
+        if (!is_running_ && log_queue_.size() == 0) break;
+        if (!line.empty()) {
+          std::lock_guard<std::mutex> lg(file_mtx_);
+          file_ << line << "\n";
+          file_.flush();  // if you want to flush after every line, otherwise you can remove this line for better performance
+        }
+      }
+      while (log_queue_.size() > 0) {
+        line = log_queue_.pop();
+        if (!line.empty()) {
+          std::lock_guard<std::mutex> lg(file_mtx_);
+          file_ << line << "\n";
+        }
+      }
+      std::lock_guard<std::mutex> lg(file_mtx_);
+      file_.flush();
+    }
+
+   private:
+    bool is_running_;
+    std::mutex mtx_;  // just for is_running_ flag
+    std::mutex file_mtx_;
+    std::thread writer_thread_;
+    std::ofstream file_;
+    seyond::SyncQueue<std::string> log_queue_;
+  };
+
   Logger() : log_level_(LOG_LEVEL_INFO) {
   }
-  ~Logger() = default;
+  ~Logger() {
+    stopLogFile();
+  }
 
   Logger(const Logger &) = delete;
   Logger &operator=(const Logger &) = delete;
@@ -200,6 +325,7 @@ class Logger {
  private:
   std::atomic<int> log_level_;
   seyondLogCallbackPtr log_callback_;
+  std::shared_ptr<FileWriter> file_writer_;
 };
 
 }  // namespace seyond

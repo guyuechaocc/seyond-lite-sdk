@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [v1.0.11] (2026-9-11)
+### Added
+- Add Logger::setLogFile() to support logging to a file.
+- Add Logger::getLogLevel() to retrieve the current log level.
+- Add progress drag interface in file source.
+
+### Fixed
+- Fix file source stop()/start() is_first_pkt_ reset issue.
+
+
 ## [v1.0.10] (2026-07-31)
 ### Added
 - Support Robin-E2 lidar.

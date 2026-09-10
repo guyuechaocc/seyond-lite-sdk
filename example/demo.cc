@@ -76,6 +76,7 @@ int main(int argc, char **argv) {
   // (1) Set log level and callback
   seyond::Logger::getInstance().setLogLevel(seyond::LogLevel::LOG_LEVEL_DEBUG);
   seyond::Logger::getInstance().setDefaultLogCallback();
+  // seyond::Logger::getInstance().setLogFile("./demo.log");
 
   // (2) Create the driver
   seyond::LidarDriver<seyond::LidarPointCloud<seyond::LidarPoint>> driver;

@@ -55,6 +55,11 @@ class Source {
   virtual ~Source() {
   }
 
+  // for file source, drag progress bar to seek to a specific frame index, for online source, it will do nothing
+  // use enable_progress_drag in SourceParam to enable this feature, default is false
+  virtual uint64_t getFrameCount();
+  virtual void seekByIndex(uint64_t index);
+
  protected:
   void pushPacket(std::shared_ptr<Buffer> pkt, bool prefer = true);
 
@@ -94,6 +99,14 @@ inline void Source::stop() {
 
 inline void Source::pushPacket(std::shared_ptr<Buffer> pkt, bool prefer) {
   cb_put_pkt_(pkt, prefer);
+}
+
+inline uint64_t Source::getFrameCount() {
+  return 0;
+}
+
+inline void Source::seekByIndex(uint64_t index) {
+  SY_LOG_INFO("Source does not support seekByIndex, index: %llu", index);
 }
 
 }  // namespace seyond

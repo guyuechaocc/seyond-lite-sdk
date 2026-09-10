@@ -163,6 +163,7 @@ inline bool PcapSource::start() {
   }
 
   to_exit_recv_ = false;
+  is_first_pkt_ = true;
   recv_thread_ = std::thread(&PcapSource::splitRawFile, this, false);
   start_flag_ = true;
   return true;

@@ -149,9 +149,19 @@ class PcapSource : public Source {
   bool start() override;
   void getItemType(uint32_t& item_type) override;
 
+  uint64_t getFrameCount() override;
+  void seekByIndex(uint64_t index) override;
+
  private:
-  void splitRawFile(bool check_type = false);
+  enum CheckType {
+    CHECK_TYPE_NONE = 0,
+    CHECK_TYPE_ITEM = 1,
+    CHECK_FREAM_INDEX = 2,
+  };
+  void splitRawFile(CheckType check_type);
   int32_t pcapNext(char* buf, size_t size);
+
+  void preProcessRawFile();
 
   bool is_first_pkt_;
   double elapsed_time_{0.0};
@@ -163,6 +173,12 @@ class PcapSource : public Source {
   PcapHeader pcap_file_header_;
 
   uint32_t expected_src_ip_{0};
+
+  std::mutex file_mutex_;
+  uint64_t last_frame_index_{0};
+  bool is_frame_index_ready_{false};
+  std::streampos last_pkt_pos_{0};
+  std::vector<std::streampos> frame_index_;
 };
 
 inline PcapSource::PcapSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
@@ -194,6 +210,10 @@ inline bool PcapSource::init() {
     return false;
   }
 
+  if (source_param_.enable_progress_drag) {
+    preProcessRawFile();
+  }
+
   init_flag_ = true;
   return true;
 }
@@ -209,7 +229,8 @@ inline bool PcapSource::start() {
   }
 
   to_exit_recv_ = false;
-  recv_thread_ = std::thread(&PcapSource::splitRawFile, this, false);
+  is_first_pkt_ = true;
+  recv_thread_ = std::thread(&PcapSource::splitRawFile, this, CHECK_TYPE_NONE);
   start_flag_ = true;
   return true;
 }
@@ -225,7 +246,7 @@ inline void PcapSource::getItemType(uint32_t& item_type) {
     SY_LOG_ERROR("Failed to initialize pcap source");
     return;
   }
-  splitRawFile(true);
+  splitRawFile(CHECK_TYPE_ITEM);
   pcap_file_.clear();
   pcap_file_.close();
   init_flag_ = false;  // reset init flag
@@ -236,7 +257,7 @@ inline void PcapSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-inline void PcapSource::splitRawFile(bool check_type) {
+inline void PcapSource::splitRawFile(CheckType check_type) {
   size_t kMaxReadSize = 65536;
   while (!to_exit_recv_) {
     struct PcapPktHeader pcap_header;
@@ -254,9 +275,11 @@ inline void PcapSource::splitRawFile(bool check_type) {
     }
 
     if (ret < 0) {
-      if (check_type) {
+      if (check_type == CHECK_TYPE_ITEM) {
         // if cannot find a valid packet, break
         SY_LOG_ERROR("No valid packet found in pcap file: %s", source_param_.pcap_file.c_str());
+        break;
+      } else if (check_type == CHECK_FREAM_INDEX) {
         break;
       }
 
@@ -431,7 +454,7 @@ inline void PcapSource::splitRawFile(bool check_type) {
       is_status_pkt = true;
     }
 
-    if (check_type && is_prefer) {
+    if ((check_type == CHECK_TYPE_ITEM) && is_prefer) {
       is_prefer = false;
       CommonPacketHeader *data_pkt_header = reinterpret_cast<CommonPacketHeader*>(pkt->buf());
       if (header->version.magic_number == kInnoMagicNumberDataPacket && !isMessageItem(data_pkt_header->type) &&
@@ -440,6 +463,25 @@ inline void PcapSource::splitRawFile(bool check_type) {
         pushPacket(pkt, false);
         break;
       }
+    }
+
+    if (check_type == CHECK_FREAM_INDEX && is_prefer && !is_status_pkt) {
+      CommonPacketHeader *data_pkt_header = reinterpret_cast<CommonPacketHeader*>(pkt->buf());
+      if (isMessageItem(data_pkt_header->type) || isTableItem(data_pkt_header->type)) {
+        pushPacket(pkt, false);
+        continue;
+      }
+      if (is_first_pkt_) {
+        is_first_pkt_ = false;
+      } else {
+        if (data_pkt_header->idx != last_frame_index_) {
+          frame_index_.push_back(last_pkt_pos_);
+        }
+      }
+      last_pkt_pos_ = pcap_file_.tellg();
+      last_frame_index_ = data_pkt_header->idx;
+      pushPacket(pkt, false);
+      continue;
     }
 
     // use topic to store pcap file latency
@@ -482,7 +524,10 @@ inline int32_t PcapSource::pcapNext(char* buf, size_t size) {
     return -1;
   }
 
-  pcap_file_.read(reinterpret_cast<char*>(buf), size);
+  {
+    std::lock_guard<std::mutex> lock(file_mutex_);
+    pcap_file_.read(reinterpret_cast<char*>(buf), size);
+  }
 
   if (pcap_file_.eof()) {
     return -2;
@@ -493,6 +538,38 @@ inline int32_t PcapSource::pcapNext(char* buf, size_t size) {
   }
 
   return 0;
+}
+
+inline void PcapSource::preProcessRawFile() {
+  if (is_frame_index_ready_) {
+    return;
+  }
+  std::streampos init_pos = pcap_file_.tellg();  // record the position of the first packet
+  frame_index_.clear();
+  frame_index_.push_back(pcap_file_.tellg());  // first pcap packet position
+  splitRawFile(CHECK_FREAM_INDEX);
+  pcap_file_.clear();
+  pcap_file_.seekg(init_pos, std::ios::beg);
+  is_first_pkt_ = true;
+  is_frame_index_ready_ = true;
+}
+
+inline uint64_t PcapSource::getFrameCount() {
+  return frame_index_.size();
+}
+
+inline void PcapSource::seekByIndex(uint64_t index) {
+  if (index >= frame_index_.size()) {
+    return;
+  }
+  {
+    std::lock_guard<std::mutex> lock(file_mutex_);
+    pcap_file_.clear();
+    pcap_file_.seekg(frame_index_[index], std::ios::beg);
+    std::memset(cache_, 0, sizeof(cache_));
+  }
+  // speed control reset
+  is_first_pkt_ = true;
 }
 
 }  // namespace seyond

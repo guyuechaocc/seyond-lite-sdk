@@ -46,13 +46,30 @@ class RawSource : public Source {
   bool start() override;
   void getItemType(uint32_t& item_type) override;
 
+  uint64_t getFrameCount() override;
+  void seekByIndex(uint64_t index) override;
+
  private:
-  void splitRawFile(bool check_type = false);
+  enum CheckType {
+    CHECK_TYPE_NONE = 0,
+    CHECK_TYPE_ITEM = 1,
+    CHECK_FREAM_INDEX = 2,
+  };
+
+  void splitRawFile(CheckType check_type);
+
+  void preProcessRawFile();
 
   bool is_first_pkt_;
   std::ifstream raw_file_;
   double elapsed_time_{0.0};
   uint32_t item_type_{INNO_ITEM_TYPE_NONE};
+
+  std::mutex file_mutex_;
+  uint64_t last_frame_index_{0};
+  bool is_frame_index_ready_{false};
+  std::streampos last_pkt_pos_{0};
+  std::vector<std::streampos> frame_index_;
 };
 
 inline RawSource::RawSource(const SourceParam& param) : Source(param), is_first_pkt_(true) {
@@ -73,6 +90,10 @@ inline bool RawSource::init() {
     return false;
   }
 
+  if (source_param_.enable_progress_drag) {
+    preProcessRawFile();
+  }
+
   init_flag_ = true;
   return true;
 }
@@ -88,7 +109,8 @@ inline bool RawSource::start() {
   }
 
   to_exit_recv_ = false;
-  recv_thread_ = std::thread(&RawSource::splitRawFile, this, false);
+  is_first_pkt_ = true;
+  recv_thread_ = std::thread(&RawSource::splitRawFile, this, CHECK_TYPE_NONE);
   start_flag_ = true;
   return true;
 }
@@ -104,7 +126,7 @@ inline void RawSource::getItemType(uint32_t& item_type) {
     SY_LOG_ERROR("Failed to initialize raw source");
     return;
   }
-  splitRawFile(true);
+  splitRawFile(CHECK_TYPE_ITEM);
   raw_file_.clear();
   raw_file_.close();
   init_flag_ = false;  // reset init flag
@@ -115,13 +137,17 @@ inline void RawSource::getItemType(uint32_t& item_type) {
   item_type = item_type_;
 }
 
-inline void RawSource::splitRawFile(bool check_type) {
+inline void RawSource::splitRawFile(CheckType check_type) {
   size_t kMaxReadSize = 65536;
   while (!to_exit_recv_) {
     std::shared_ptr<Buffer> pkt = cb_get_pkt_(kMaxReadSize);
     bool is_prefer = false;
     bool is_status_pkt = false;
-    raw_file_.read(reinterpret_cast<char*>(pkt->buf()), sizeof(InnoCommonHeader));
+    {
+      std::lock_guard<std::mutex> lock(file_mutex_);
+      raw_file_.read(reinterpret_cast<char*>(pkt->buf()), sizeof(InnoCommonHeader));
+    }
+
     InnoCommonHeader *header = reinterpret_cast<InnoCommonHeader*>(pkt->buf());
     if (header->size > kMaxReadSize) {
       // may be a table packet
@@ -130,7 +156,7 @@ inline void RawSource::splitRawFile(bool check_type) {
     }
 
     if (raw_file_.eof()) {
-      if (check_type) {
+      if (check_type == CHECK_TYPE_ITEM || check_type == CHECK_FREAM_INDEX) {
         // if cannot find a valid packet, break
         break;
       }
@@ -178,7 +204,7 @@ inline void RawSource::splitRawFile(bool check_type) {
       is_status_pkt = true;
     }
 
-    if (check_type && is_prefer) {
+    if ((check_type == CHECK_TYPE_ITEM) && is_prefer) {
       is_prefer = false;
       CommonPacketHeader *data_pkt_header = reinterpret_cast<CommonPacketHeader*>(pkt->buf());
       if (header->version.magic_number == kInnoMagicNumberDataPacket && !isMessageItem(data_pkt_header->type) &&
@@ -187,6 +213,25 @@ inline void RawSource::splitRawFile(bool check_type) {
         pushPacket(pkt, false);
         break;
       }
+    }
+
+    if (check_type == CHECK_FREAM_INDEX && is_prefer && !is_status_pkt) {
+      CommonPacketHeader *data_pkt_header = reinterpret_cast<CommonPacketHeader*>(pkt->buf());
+      if (isMessageItem(data_pkt_header->type) || isTableItem(data_pkt_header->type)) {
+        pushPacket(pkt, false);
+        continue;
+      }
+      if (is_first_pkt_) {
+        is_first_pkt_ = false;
+      } else {
+        if (data_pkt_header->idx != last_frame_index_) {
+          frame_index_.push_back(last_pkt_pos_);
+        }
+      }
+      last_pkt_pos_ = raw_file_.tellg();
+      last_frame_index_ = data_pkt_header->idx;
+      pushPacket(pkt, false);
+      continue;
     }
 
     if (is_prefer && !is_status_pkt && source_param_.speed_control) {
@@ -218,6 +263,36 @@ inline void RawSource::splitRawFile(bool check_type) {
 
     pushPacket(pkt, is_prefer);
   }
+}
+
+inline void RawSource::preProcessRawFile() {
+  if (is_frame_index_ready_) {
+    return;
+  }
+  frame_index_.clear();
+  frame_index_.push_back(raw_file_.tellg());  // first pcap packet position
+  splitRawFile(CHECK_FREAM_INDEX);
+  raw_file_.clear();
+  raw_file_.seekg(0, std::ios::beg);
+  is_first_pkt_ = true;
+  is_frame_index_ready_ = true;
+}
+
+inline uint64_t RawSource::getFrameCount() {
+  return frame_index_.size();
+}
+
+inline void RawSource::seekByIndex(uint64_t index) {
+  if (index >= frame_index_.size()) {
+    return;
+  }
+  {
+    std::lock_guard<std::mutex> lock(file_mutex_);
+    raw_file_.clear();
+    raw_file_.seekg(frame_index_[index], std::ios::beg);
+  }
+  // speed control reset
+  is_first_pkt_ = true;
 }
 
 }  // namespace seyond
