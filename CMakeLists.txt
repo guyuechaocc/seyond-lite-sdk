@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(seyond VERSION 1.0.11 LANGUAGES CXX)
+project(seyond VERSION 1.0.12 LANGUAGES CXX)
 
 option(BUILD_DEMO "Build demo" ON)
 option(BUILD_TOOL "Build tool" ON)

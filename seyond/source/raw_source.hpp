@@ -143,6 +143,8 @@ inline void RawSource::splitRawFile(CheckType check_type) {
     std::shared_ptr<Buffer> pkt = cb_get_pkt_(kMaxReadSize);
     bool is_prefer = false;
     bool is_status_pkt = false;
+    bool is_data_pkt = false;
+    uint32_t data_type = 0;
     {
       std::lock_guard<std::mutex> lock(file_mutex_);
       raw_file_.read(reinterpret_cast<char*>(pkt->buf()), sizeof(InnoCommonHeader));
@@ -204,23 +206,22 @@ inline void RawSource::splitRawFile(CheckType check_type) {
       is_status_pkt = true;
     }
 
-    if ((check_type == CHECK_TYPE_ITEM) && is_prefer) {
-      is_prefer = false;
+    if (is_prefer && !is_status_pkt) {
       CommonPacketHeader *data_pkt_header = reinterpret_cast<CommonPacketHeader*>(pkt->buf());
-      if (header->version.magic_number == kInnoMagicNumberDataPacket && !isMessageItem(data_pkt_header->type) &&
-          !isTableItem(data_pkt_header->type)) {
-        item_type_ = data_pkt_header->type;
-        pushPacket(pkt, false);
-        break;
+      if (!isMessageItem(data_pkt_header->type) && !isTableItem(data_pkt_header->type)) {
+        is_data_pkt = true;
+        data_type = data_pkt_header->type;
       }
     }
 
-    if (check_type == CHECK_FREAM_INDEX && is_prefer && !is_status_pkt) {
+    if ((check_type == CHECK_TYPE_ITEM) && is_data_pkt) {
+      item_type_ = data_type;
+      pushPacket(pkt, false);
+      break;
+    }
+
+    if (check_type == CHECK_FREAM_INDEX && is_data_pkt) {
       CommonPacketHeader *data_pkt_header = reinterpret_cast<CommonPacketHeader*>(pkt->buf());
-      if (isMessageItem(data_pkt_header->type) || isTableItem(data_pkt_header->type)) {
-        pushPacket(pkt, false);
-        continue;
-      }
       if (is_first_pkt_) {
         is_first_pkt_ = false;
       } else {
@@ -234,7 +235,13 @@ inline void RawSource::splitRawFile(CheckType check_type) {
       continue;
     }
 
-    if (is_prefer && !is_status_pkt && source_param_.speed_control) {
+    // continue
+    if (check_type != CHECK_TYPE_NONE) {
+      pushPacket(pkt, false);
+      continue;
+    }
+
+    if (is_data_pkt && source_param_.speed_control) {
       if (is_first_pkt_) {
         auto start_time = std::chrono::system_clock::now();
         double pkt_start_time = header->ts_start_us / 1e6;

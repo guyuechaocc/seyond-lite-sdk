@@ -1,4 +1,7 @@
 # CHANGELOG
+## [v1.0.12] (2026-9-15)
+### Fixed
+- Fix the speed control issue in File Source when the first packet is not a data packet.
 
 ## [v1.0.11] (2026-9-11)
 ### Added

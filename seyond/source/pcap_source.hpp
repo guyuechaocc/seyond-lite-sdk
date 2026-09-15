@@ -380,7 +380,15 @@ inline void PcapSource::splitRawFile(bool check_type) {
       }
     }
 
-    if (is_prefer && !is_status_pkt && source_param_.speed_control) {
+    bool is_data_pkt = false;
+    if (is_prefer && !is_status_pkt) {
+      CommonPacketHeader *data_pkt_header = reinterpret_cast<CommonPacketHeader*>(pkt->buf());
+      if (!isMessageItem(data_pkt_header->type) && !isTableItem(data_pkt_header->type)) {
+        is_data_pkt = true;
+      }
+    }
+
+    if (is_data_pkt && source_param_.speed_control) {
       if (is_first_pkt_) {
         auto start_time = std::chrono::system_clock::now();
         double pkt_start_time = header->ts_start_us / 1e6;
