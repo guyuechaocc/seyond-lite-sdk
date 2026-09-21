@@ -303,6 +303,12 @@ inline void SocketSource::recvPacket(uint32_t index, bool check_type) {
             pushPacket(pkt, false);
             break;
           }
+          auto now = std::chrono::system_clock::now();
+          auto duration = std::chrono::duration_cast<std::chrono::seconds>(now - check_type_start_time_);
+          if (duration.count() > 5) {
+            SY_LOG_ERROR("Get item type timeout");
+            break;
+          }
         }
 
       } else {
