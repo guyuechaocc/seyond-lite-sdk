@@ -30,6 +30,8 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #pragma once
 
 #include <seyond/thirdparty/httplib.h>
+#include <seyond/thirdparty/json.hpp>
+using json = nlohmann::json;
 
 #include <string>
 #include <vector>
@@ -73,6 +75,7 @@ class HttpClient {
   bool extractValueFromResponse(const std::string& response, const std::string& start_key,
                                const std::string& end_key, std::string& value);
   bool safeStoi(const std::string& str, int32_t& value);
+  static bool isMulticastIp(const std::string& ip);
   httplib::Client client_;
   DriverParam driver_param_;
 };
@@ -88,6 +91,9 @@ inline httplib::Result HttpClient::sendRequest(const char* path) {
     auto res = client_.Get(path);
     if (res && res->status == 200) {
       return res;
+    } else if (res && res->status == 404) {
+      SY_LOG_INFO("HTTP GET request to [%s] returned 404 Not Found", path);
+      return {};
     }
     if (i == 0) {
       SY_LOG_WARN("HTTP GET request to [%s] failed", path);
@@ -130,49 +136,76 @@ inline bool HttpClient::getUdpConfig(uint16_t& data_port, uint16_t& status_port,
   auto res = sendRequest("/command/?get_udp_ports_ip");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
-    std::vector<std::string> result;
-    std::istringstream iss(response);
-    std::string item;
-    while (std::getline(iss, item, ',')) {
-      result.push_back(item);
-    }
 
-    if (result.size() != 5 && result.size() != 6) {
-      SY_LOG_ERROR("Unexpected response format for get_udp_ports_ip: [%s]", response.c_str());
-      return false;
-    }
-
-    int32_t tmp_port;
-    if (safeStoi(result[0], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
-      data_port = static_cast<uint16_t>(tmp_port);
+    // if the response is in JSON format, parse it
+    if (json::accept(response)) {
+      try {
+        json json_response = json::parse(response);
+        if (json_response["status"] == "Success") {
+          data_port = json_response["response"]["data_port"];
+          status_port = json_response["response"]["status_port"];
+          message_port = json_response["response"]["message_port"];
+          std::string dest_ip = json_response["response"]["ip"];
+          if (isMulticastIp(dest_ip)) {
+            multicast_ip = dest_ip;
+            host_ip = json_response["response"]["connected_ip"];
+          } else {
+            multicast_ip = "";
+            host_ip = dest_ip;
+          }
+        } else {
+          SY_LOG_ERROR("Failed to get UDP config: [%s]", response.c_str());
+          return false;
+        }
+      } catch (const std::exception& e) {
+        SY_LOG_ERROR("Failed to parse JSON response for get_udp_ports_ip: [%s]", response.c_str());
+        return false;
+      }
     } else {
-      return false;
-    }
-    if (safeStoi(result[1], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
-      status_port = static_cast<uint16_t>(tmp_port);
-    } else {
-      return false;
-    }
-    if (safeStoi(result[2], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
-      message_port = static_cast<uint16_t>(tmp_port);
-    } else {
-      return false;
-    }
-
-    if (result.size() == 5) {
-      multicast_ip = "";
-      host_ip = result[4];   // is dest ip
-      if (result[3] == "eth0") {
-        // broadcast address
-      } else {
-        // unicast address
+      std::vector<std::string> result;
+      std::istringstream iss(response);
+      std::string item;
+      while (std::getline(iss, item, ',')) {
+        result.push_back(item);
       }
 
-    } else if (result.size() == 6) {
-      multicast_ip = result[3];
-      host_ip = result[5];
-    } else {
-      return false;
+      if (result.size() != 5 && result.size() != 6) {
+        SY_LOG_ERROR("Unexpected response format for get_udp_ports_ip: [%s]", response.c_str());
+        return false;
+      }
+
+      int32_t tmp_port;
+      if (safeStoi(result[0], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
+        data_port = static_cast<uint16_t>(tmp_port);
+      } else {
+        return false;
+      }
+      if (safeStoi(result[1], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
+        status_port = static_cast<uint16_t>(tmp_port);
+      } else {
+        return false;
+      }
+      if (safeStoi(result[2], tmp_port) && tmp_port >= 0 && tmp_port <= 65535) {
+        message_port = static_cast<uint16_t>(tmp_port);
+      } else {
+        return false;
+      }
+
+      if (result.size() == 5) {
+        multicast_ip = "";
+        host_ip = result[4];  // is dest ip
+        if (result[3] == "eth0") {
+          // broadcast address
+        } else {
+          // unicast address
+        }
+
+      } else if (result.size() == 6) {
+        multicast_ip = result[3];
+        host_ip = result[5];
+      } else {
+        return false;
+      }
     }
 
     return true;
@@ -343,6 +376,22 @@ inline bool HttpClient::safeStoi(const std::string& str, int32_t& value) {
     SY_LOG_ERROR("Failed to parse integer from string: [%s], error: %s", str.c_str(), e.what());
   }
   return false;
+}
+
+inline bool HttpClient::isMulticastIp(const std::string& ip) {
+  // IPv4 multicast address range: 224.0.0.0 ~ 239.255.255.255
+  size_t dot = ip.find('.');
+  if (dot == std::string::npos || dot == 0) {
+    return false;
+  }
+  int32_t first_octet = 0;
+  for (size_t i = 0; i < dot; ++i) {
+    if (ip[i] < '0' || ip[i] > '9') {
+      return false;
+    }
+    first_octet = first_octet * 10 + (ip[i] - '0');
+  }
+  return first_octet >= 224 && first_octet <= 239;
 }
 
 

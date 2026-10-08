@@ -38,6 +38,7 @@ The **seyond-lite-sdk** has been tested and supports the following operating sys
 
 ## Code Inclusion
 - '[httplib](https://github.com/yhirose/cpp-httplib)' (seyond/thirdparty/httplib.h, for accessing Lidar's HTTP API, License: MIT)
+- '[json](https://github.com/nlohmann/json)' (seyond/thirdparty/json.hpp, for JSON parsing, License: MIT)
 
 ## Optional Libraries
 - 'eigen3' (can be ignored if you do not need built-in coordinate transformations)

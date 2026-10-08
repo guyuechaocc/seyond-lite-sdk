@@ -86,6 +86,23 @@ enum LidarType {
   HUMMINGBIRD_D1
 };
 
+enum InnoLidarType {
+  INNO_LIDAR_TYPE_FALCON = 0,  // FalconK1
+  INNO_LIDAR_TYPE_ROBINW = 1,
+  INNO_LIDAR_TYPE_ROBINE = 2,
+  INNO_LIDAR_TYPE_FALCONII_DOT_1 = 3,  // Falcon2.1
+  INNO_LIDAR_TYPE_FALCONK2 = 3,        // FalconK2
+  INNO_LIDAR_TYPE_FALCONIII = 4,
+  INNO_LIDAR_TYPE_ROBINELITE = 5,
+  INNO_LIDAR_TYPE_ROBINE2X = 6,
+  INNO_LIDAR_TYPE_HB = 7,
+  INNO_LIDAR_TYPE_ROBINE2 = 8,
+  INNO_LIDAR_TYPE_ROBINE2XPRO = 9,
+  INNO_LIDAR_TYPE_MERLIN = 10,
+  INNO_LIDAR_TYPE_ROBINW_V1_4 = 11,  // ROBINW 1.4
+  INNO_LIDAR_TYPE_ROBINE2PRO = 12
+};
+
 enum InnoReflectanceMode {
   INNO_REFLECTANCE_MODE_NONE = 0,
   INNO_REFLECTANCE_MODE_INTENSITY = 1,
@@ -161,6 +178,8 @@ enum InnoItemType {
   // ROBINE2 COMPACT POINTCLOUD, InnoCoPoint
   INNO_ROBINE2_ITEM_TYPE_COMPACT_POINTCLOUD = 25,
 
+  INNO_ROBINW_V1_4_ITEM_TYPE_COMPACT_POINTCLOUD = 26,
+
   // ROBINW AngleHV TABLE
   INNO_ROBINW_ITEM_TYPE_ANGLEHV_TABLE = 100,
   // ROBINELITE AngleHV TABLE
@@ -173,7 +192,9 @@ enum InnoItemType {
   INNO_ROBINE2X_TYPE_ANGLEHV_TABLE = 104,
   // ROBINE2 AngleHV TABLE
   INNO_ROBINE2_TYPE_ANGLEHV_TABLE = 105,
-  INNO_ITEM_TYPE_MAX = 106,
+  // ROBINW V1.4 AngleHV TABLE
+  INNO_ROBINW_V1_4_ITEM_TYPE_ANGLEHV_TABLE = 106,
+  INNO_ITEM_TYPE_MAX = 107,
 };
 
 // Remote Lidar Message Level
@@ -212,7 +233,8 @@ inline bool isTableItem(uint32_t item_type) {
          item_type == INNO_FALCON_RING_ID_TABLE ||
          item_type == INNO_ROBINE2X_TYPE_ANGLEHV_TABLE ||
          item_type == INNO_ROBINE2_TYPE_ANGLEHV_TABLE ||
-         item_type == INNO_HB_ITEM_TYPE_ANGLEHV_TABLE;
+         item_type == INNO_HB_ITEM_TYPE_ANGLEHV_TABLE ||
+         item_type == INNO_ROBINW_V1_4_ITEM_TYPE_ANGLEHV_TABLE;
 }
 
 inline bool isMessageItem(uint32_t item_type) {
@@ -231,7 +253,8 @@ inline bool isCompactLidar(LidarType lidar_type) {
 inline LidarType itemToLidarType(uint32_t item_type) {
   if (item_type == INNO_ITEM_TYPE_SPHERE_POINTCLOUD) {
     return FALCON_K;
-  } else if (item_type == INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD) {
+  } else if (item_type == INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD ||
+             item_type == INNO_ROBINW_V1_4_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return ROBIN_W_GENERIC;
   } else if (item_type == INNO_ROBINELITE_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return ROBIN_E_LITE;

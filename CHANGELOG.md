@@ -1,4 +1,11 @@
 # CHANGELOG
+## [v1.0.14x] (unreleased)
+### Added
+- Add RW1.4 lidar support.
+- Add json.hpp for json parsing.
+- Align the LidarFault enum definition with the internal SDK.
+
+
 ## [v1.0.13] (2026-9-21)
 ### Fixed
 - Fix socket source get item type timeout issue when the first packet is not a data packet.

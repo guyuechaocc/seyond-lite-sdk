@@ -36,6 +36,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <utility>
 
 #include <seyond/common/driver_param.hpp>
+#include <seyond/correction/falcon_imu_adjustment.hpp>
 #include <seyond/source/source.hpp>
 #include <seyond/utils/buffer.hpp>
 #include <seyond/utils/sync_queue.hpp>
@@ -601,6 +602,7 @@ void LidarDriver<T_PointCloud>::processStatusPacket(std::shared_ptr<Buffer> pkt)
   } else {
     status_packet = *reinterpret_cast<InnoStatusPacket *>(pkt->buf());
   }
+  fix_falcon_imu_orientation(status_packet);
   if (status_pkt_cb_) {
     status_pkt_cb_(status_packet);
   }

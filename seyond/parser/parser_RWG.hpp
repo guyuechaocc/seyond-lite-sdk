@@ -164,12 +164,14 @@ RWGParser<T_PointCloud>::RWGParser(const ParserParam& param)
 
 template <typename T_PointCloud>
 bool RWGParser<T_PointCloud>::isPreferPacketItem(uint32_t item_type) {
-  return item_type == INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD;
+  return item_type == INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD ||
+         item_type == INNO_ROBINW_V1_4_ITEM_TYPE_COMPACT_POINTCLOUD;
 }
 
 template <typename T_PointCloud>
 bool RWGParser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t size) {
-  return item_type == INNO_ROBINW_ITEM_TYPE_ANGLEHV_TABLE;
+  return item_type == INNO_ROBINW_ITEM_TYPE_ANGLEHV_TABLE ||
+         item_type == INNO_ROBINW_V1_4_ITEM_TYPE_ANGLEHV_TABLE;
 }
 
 template <typename T_PointCloud>
@@ -223,6 +225,9 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
 
         int index = block->header.scan_id * kMaxReceiverInSet + ch;
         uint32_t scan_id = robinw_channel_mapping[index] + block->header.facet * RobinWTDCChannelNumber;
+        if (pkt->type == INNO_ROBINW_V1_4_ITEM_TYPE_COMPACT_POINTCLOUD) {
+          scan_id = index + block->header.facet * RobinWTDCChannelNumber;
+        }
 
         float x;
         float y;

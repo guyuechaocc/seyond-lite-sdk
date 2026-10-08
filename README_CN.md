@@ -37,6 +37,7 @@
 
 ## 源码包含
 - '[httplib](https://github.com/yhirose/cpp-httplib)' (seyond/thirdparty/httplib.h, 用于Lidar的 HTTP API 访问，License: MIT)
+- '[json](https://github.com/nlohmann/json)' (seyond/thirdparty/json.hpp, 用于JSON解析，License: MIT)
 
 ## 可选
 - 'eigen3' (如不需要内置坐标变换，可忽略)
