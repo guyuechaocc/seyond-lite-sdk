@@ -1,9 +1,15 @@
 # CHANGELOG
-## [v1.0.14x] (unreleased)
+## [v1.0.15] (2026-10-30)
+### Added
+- Add Json parsing support for lidar http response.
+
+
+## [v1.0.14] (2026-10-21)
 ### Added
 - Add RW1.4 lidar support.
 - Add json.hpp for json parsing.
 - Align the LidarFault enum definition with the internal SDK.
+- Add Falcon-K IMU correction support.
 
 
 ## [v1.0.13] (2026-9-21)

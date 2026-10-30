@@ -218,31 +218,66 @@ inline bool HttpClient::getLidarVersion(LidarVersion& lidar_version) {
   auto res = sendRequest("/command/?get_sw_version");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
-    if (extractValueFromResponse(response, "BUILD_TAG: ", "-arm", tmp_str)) {
-      lidar_version.software_version = tmp_str;
-    } else if (extractValueFromResponse(response, "BUILD_TAG: ", "\n", tmp_str)) {
-      lidar_version.software_version = tmp_str;
+    if (json::accept(response)) {
+      try {
+        json json_response = json::parse(response);
+        if (json_response["status"] == "Success") {
+          lidar_version.software_version = json_response["response"]["sw_version"];
+        } else {
+          // continue
+          lidar_version.software_version = "none";
+        }
+      } catch (const std::exception& e) {
+        SY_LOG_ERROR("Failed to parse JSON response for get_sw_version: [%s]", response.c_str());
+        return false;
+      }
     } else {
-      return false;
+      if (extractValueFromResponse(response, "BUILD_TAG: ", "-arm", tmp_str)) {
+        lidar_version.software_version = tmp_str;
+      } else if (extractValueFromResponse(response, "BUILD_TAG: ", "\n", tmp_str)) {
+        lidar_version.software_version = tmp_str;
+      } else {
+        return false;
+      }
     }
   } else {
-    return false;
+    // continue
+    lidar_version.software_version = "none";
   }
   res = sendRequest("/command/?get_fw_version");
   if (res && res->status == 200) {
     std::string response = std::string(res->body.begin(), res->body.end());
-    if (extractValueFromResponse(response, "Firmware Version: ", "\n", tmp_str)) {
-      lidar_version.firmware_version = tmp_str;
-    } else {
-      return false;
-    }
-
-    if (extractValueFromResponse(response, "build-seq: ", "\n", tmp_str)) {
-      if (!safeStoi(tmp_str, lidar_version.firmware_sequence)) {
+    if (json::accept(response)) {
+      try {
+        json json_response = json::parse(response);
+        if (json_response["status"] == "Success") {
+          lidar_version.firmware_version = json_response["response"]["Firmware Version"];
+          if (!safeStoi(json_response["response"]["build-seq"], lidar_version.firmware_sequence)) {
+            return false;
+          }
+        } else {
+          // continue
+          lidar_version.firmware_version = "none";
+          lidar_version.firmware_sequence = 0;
+        }
+      } catch (const std::exception& e) {
+        SY_LOG_ERROR("Failed to parse JSON response for get_fw_version: [%s]", response.c_str());
         return false;
       }
     } else {
-      return false;
+      if (extractValueFromResponse(response, "Firmware Version: ", "\n", tmp_str)) {
+        lidar_version.firmware_version = tmp_str;
+      } else {
+        return false;
+      }
+
+      if (extractValueFromResponse(response, "build-seq: ", "\n", tmp_str)) {
+        if (!safeStoi(tmp_str, lidar_version.firmware_sequence)) {
+          return false;
+        }
+      } else {
+        return false;
+      }
     }
 
   } else {
@@ -254,13 +289,29 @@ inline bool HttpClient::getLidarVersion(LidarVersion& lidar_version) {
 inline bool HttpClient::getReflectanceMode(InnoReflectanceMode& reflectance_mode) {
   auto res = sendRequest("/command/?get_reflectance_mode");
   if (res && res->status == 200) {
+    std::string content_type = res->get_header_value("Content-Type");
     std::string response = std::string(res->body.begin(), res->body.end());
-    try {
-      float tmp = std::stof(response);
-      reflectance_mode = static_cast<InnoReflectanceMode>(static_cast<int32_t>(tmp));
-    } catch (const std::exception& e) {
-      SY_LOG_ERROR("Failed to parse reflectance mode response: [%s]", response.c_str());
-      return false;
+    if (json::accept(response) && content_type.find("application/json") != std::string::npos) {
+      try {
+        json json_response = json::parse(response);
+        if (json_response["status"] == "Success") {
+          reflectance_mode = static_cast<InnoReflectanceMode>(json_response["response"]["reflectance_mode"]);
+        } else {
+          SY_LOG_ERROR("Failed to get reflectance mode: [%s]", response.c_str());
+          return false;
+        }
+      } catch (const std::exception& e) {
+        SY_LOG_ERROR("Failed to parse JSON response for get_reflectance_mode: [%s]", response.c_str());
+        return false;
+      }
+    } else {
+      try {
+        float tmp = std::stof(response);
+        reflectance_mode = static_cast<InnoReflectanceMode>(static_cast<int32_t>(tmp));
+      } catch (const std::exception& e) {
+        SY_LOG_ERROR("Failed to parse reflectance mode response: [%s]", response.c_str());
+        return false;
+      }
     }
     return true;
   }
@@ -270,13 +321,29 @@ inline bool HttpClient::getReflectanceMode(InnoReflectanceMode& reflectance_mode
 inline bool HttpClient::getReturnMode(InnoMultipleReturnMode& return_mode) {
   auto res = sendRequest("/command/?get_return_mode");
   if (res && res->status == 200) {
+    std::string content_type = res->get_header_value("Content-Type");
     std::string response = std::string(res->body.begin(), res->body.end());
-    try {
-      float tmp = std::stof(response);
-      return_mode = static_cast<InnoMultipleReturnMode>(static_cast<int32_t>(tmp));
-    } catch (const std::exception& e) {
-      SY_LOG_ERROR("Failed to parse return mode response: [%s]", response.c_str());
-      return false;
+    if (json::accept(response) && content_type.find("application/json") != std::string::npos) {
+      try {
+        json json_response = json::parse(response);
+        if (json_response["status"] == "Success") {
+          return_mode = static_cast<InnoMultipleReturnMode>(json_response["response"]["return_mode"]);
+        } else {
+          SY_LOG_ERROR("Failed to get return mode: [%s]", response.c_str());
+          return false;
+        }
+      } catch (const std::exception& e) {
+        SY_LOG_ERROR("Failed to parse JSON response for get_return_mode: [%s]", response.c_str());
+        return false;
+      }
+    } else {
+      try {
+        float tmp = std::stof(response);
+        return_mode = static_cast<InnoMultipleReturnMode>(static_cast<int32_t>(tmp));
+      } catch (const std::exception& e) {
+        SY_LOG_ERROR("Failed to parse return mode response: [%s]", response.c_str());
+        return false;
+      }
     }
     return true;
   }
