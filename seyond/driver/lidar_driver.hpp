@@ -216,10 +216,8 @@ bool LidarDriver<T_PointCloud>::recordHVTable(std::vector<uint8_t>& file_content
 template <typename T_PointCloud>
 void LidarDriver<T_PointCloud>::publishFrame() {
   std::shared_ptr<T_PointCloud> cloud = parser_ptr_->point_cloud_;
-  if (cloud->points.size() > 0) {
-    pointCloudPut(cloud);
-    parser_ptr_->point_cloud_ = pointCloudGet();
-  }
+  pointCloudPut(cloud);
+  parser_ptr_->point_cloud_ = pointCloudGet();
 }
 
 template <typename T_PointCloud>

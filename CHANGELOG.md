@@ -1,4 +1,8 @@
 # CHANGELOG
+## [v1.0.16] (2026-11-13)
+### Fixed
+- Fix point cloud publishing issue in `LidarDriver::publishFrame()`: frames without points are no longer dropped.
+
 ## [v1.0.15] (2026-10-30)
 ### Added
 - Add Json parsing support for lidar http response.
