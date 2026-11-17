@@ -177,7 +177,8 @@ bool RWGParser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t size)
 template <typename T_PointCloud>
 void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t size) {
   const RWGDataPacket* pkt = reinterpret_cast<const RWGDataPacket*>(packet);
-  double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
+  const double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
+  const uint16_t pkt_confidence_level = pkt->confidence_level;
 
 
   this->checkAndPublishFrame(packet);
@@ -201,6 +202,8 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
       break;
   }
 
+  const MathTables& math_table = MathTables::instance();
+
   // Generic
   const RWGBlock *block =
       reinterpret_cast<const RWGBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(RWGDataPacket));
@@ -208,6 +211,11 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
        i++, block = reinterpret_cast<const RWGBlock *>(reinterpret_cast<const char *>(block) + unit_size)) {
     // get angles
     calculateAngles(block->header);
+    const double block_ts = block->header.ts_10us / 1e5 + current_ts_start_;
+    const uint16_t block_facet = block->header.facet;
+    const uint8_t block_in_roi = block->header.in_roi;
+    const uint16_t block_scan_id = block->header.scan_id;
+    const uint16_t block_scan_idx = block->header.scan_idx;
 
     for (uint32_t ch = 0; ch < RWGChannelNumber; ch++) {
       for (uint32_t m = 0; m < return_number; m++) {
@@ -223,10 +231,10 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
           continue;
         }
 
-        int index = block->header.scan_id * kMaxReceiverInSet + ch;
-        uint32_t scan_id = robinw_channel_mapping[index] + block->header.facet * RobinWTDCChannelNumber;
+        int index = block_scan_id * kMaxReceiverInSet + ch;
+        uint32_t scan_id = robinw_channel_mapping[index] + block_facet * RobinWTDCChannelNumber;
         if (pkt->type == INNO_ROBINW_V1_4_ITEM_TYPE_COMPACT_POINTCLOUD) {
-          scan_id = index + block->header.facet * RobinWTDCChannelNumber;
+          scan_id = index + block_facet * RobinWTDCChannelNumber;
         }
 
         float x;
@@ -240,18 +248,18 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
         double distance = pt.radius * kMeterPerInnoDistanceUnit400;
         double t;
         if (angles[ch].v_angle >= 0) {
-          t = distance * MathTables::instance().cos(angles[ch].v_angle);
-          x = distance * MathTables::instance().sin(angles[ch].v_angle);
+          t = distance * math_table.cos(angles[ch].v_angle);
+          x = distance * math_table.sin(angles[ch].v_angle);
         } else {
-          t = distance * MathTables::instance().cos(-angles[ch].v_angle);
-          x = -distance * MathTables::instance().sin(-angles[ch].v_angle);
+          t = distance * math_table.cos(-angles[ch].v_angle);
+          x = -distance * math_table.sin(-angles[ch].v_angle);
         }
         if (angles[ch].h_angle >= 0) {
-          y = t * MathTables::instance().sin(angles[ch].h_angle);
-          z = t * MathTables::instance().cos(angles[ch].h_angle);
+          y = t * math_table.sin(angles[ch].h_angle);
+          z = t * math_table.cos(angles[ch].h_angle);
         } else {
-          y = -t * MathTables::instance().sin(-angles[ch].h_angle);
-          z = t * MathTables::instance().cos(-angles[ch].h_angle);
+          y = -t * math_table.sin(-angles[ch].h_angle);
+          z = t * math_table.cos(-angles[ch].h_angle);
         }
 
         // nps adjustment
@@ -259,15 +267,15 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
           int8_t(*robin_nps_adjustment)[kHTableSize][kXYZSize];
           robin_nps_adjustment = nps_adjustment_;
 
-          int h_angle = angles[ch].h_angle + (kHRobinTableEffeHalfSize << kTableShift);
-          int h_index = h_angle >> kTableShift;
+          int h_angle_inno = angles[ch].h_angle + (kHRobinTableEffeHalfSize << kTableShift);
+          int h_index = h_angle_inno >> kTableShift;
 
           h_index = h_index & (kHTableSize - 1);
           if (h_index > kHTableSize - 2) {
             h_index = kHTableSize - 2;
           }
 
-          int h_offset = h_angle & kTableMask;
+          int h_offset = h_angle_inno & kTableMask;
           int h_offset2 = kTableStep - h_offset;
 
           double adj[3];
@@ -285,7 +293,8 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
         }
 
         this->transformPoint(x, y, z);
-        typename T_PointCloud::PointT point;
+        this->point_cloud_->points.emplace_back();
+        auto &point = this->point_cloud_->points.back();
         setX(point, x);
         setY(point, y);
         setZ(point, z);
@@ -295,15 +304,14 @@ void RWGParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t
         setIntensity(point, pt.refl);
         setRing(point, scan_id);
         setScanId(point, scan_id);
-        setScanIdx(point, block->header.scan_idx);
-        setFacet(point, block->header.facet);
+        setScanIdx(point, block_scan_idx);
+        setFacet(point, block_facet);
         setChannel(point, ch);
-        setInRoi(point, block->header.in_roi);
+        setInRoi(point, block_in_roi);
         setIs2ndReturn(point, pt.is_2nd_return);
         setMultiReturn(point, m);
-        setConfidenceLevel(point, pkt->confidence_level);
-        setTimestamp(point, block->header.ts_10us / 1e5 + current_ts_start_);
-        this->point_cloud_->points.emplace_back(point);
+        setConfidenceLevel(point, pkt_confidence_level);
+        setTimestamp(point, block_ts);
       }
     }
   }

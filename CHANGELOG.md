@@ -1,4 +1,9 @@
 # CHANGELOG
+## [v1.0.17] (2026-11-17)
+### Changed
+- Improve point cloud decode performance by caching `MathTables` and block header fields outside the point loop, and filling points in place via `emplace_back()`/`back()`.
+- Rename the inner `h_angle` variable to `h_angle_inno` in the nps interpolation code of Robin parsers to avoid shadowing.
+
 ## [v1.0.16] (2026-11-13)
 ### Fixed
 - Fix point cloud publishing issue in `LidarDriver::publishFrame()`: frames without points are no longer dropped.

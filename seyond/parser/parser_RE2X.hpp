@@ -34,6 +34,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <vector>
 
 #include <seyond/parser/parser.hpp>
+#include <seyond/correction/robin_nps_adjustment.hpp>
 #include <seyond/msg/member_check.hpp>
 
 namespace seyond {
@@ -164,7 +165,8 @@ bool RE2XParser<T_PointCloud>::isTablePacketItem(uint32_t item_type, size_t size
 template <typename T_PointCloud>
 void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_t size) {
   const RE2XDataPacket* pkt = reinterpret_cast<const RE2XDataPacket*>(packet);
-  double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
+  const double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
+  const uint16_t pkt_confidence_level = pkt->confidence_level;
 
 
   this->checkAndPublishFrame(packet);
@@ -188,6 +190,8 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
       break;
   }
 
+  const MathTables& math_table = MathTables::instance();
+
   // Generic
   const RE2XBlock *block =
       reinterpret_cast<const RE2XBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(RE2XDataPacket));
@@ -195,6 +199,11 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
        i++, block = reinterpret_cast<const RE2XBlock *>(reinterpret_cast<const char *>(block) + unit_size)) {
     // get angles
     calculateAngles(block->header);
+    const double block_ts = block->header.ts_10us / 1e5 + current_ts_start_;
+    const uint16_t block_facet = block->header.facet;
+    const uint8_t block_in_roi = block->header.in_roi;
+    const uint16_t block_scan_id = block->header.scan_id;
+    const uint16_t block_scan_idx = block->header.scan_idx;
 
     for (uint32_t ch = 0; ch < RE2XChannelNumber; ch++) {
       for (uint32_t m = 0; m < return_number; m++) {
@@ -210,7 +219,7 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
           continue;
         }
 
-        uint32_t scan_id = block->header.scan_id * RE2XChannelNumber + ch;
+        uint32_t scan_id = block_scan_id * RE2XChannelNumber + ch;
 
         float x;
         float y;
@@ -223,18 +232,18 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
         double distance = pt.radius * kMeterPerInnoDistanceUnit400;
         double t;
         if (angles[ch].v_angle >= 0) {
-          t = distance * MathTables::instance().cos(angles[ch].v_angle);
-          x = distance * MathTables::instance().sin(angles[ch].v_angle);
+          t = distance * math_table.cos(angles[ch].v_angle);
+          x = distance * math_table.sin(angles[ch].v_angle);
         } else {
-          t = distance * MathTables::instance().cos(-angles[ch].v_angle);
-          x = -distance * MathTables::instance().sin(-angles[ch].v_angle);
+          t = distance * math_table.cos(-angles[ch].v_angle);
+          x = -distance * math_table.sin(-angles[ch].v_angle);
         }
         if (angles[ch].h_angle >= 0) {
-          y = t * MathTables::instance().sin(angles[ch].h_angle);
-          z = t * MathTables::instance().cos(angles[ch].h_angle);
+          y = t * math_table.sin(angles[ch].h_angle);
+          z = t * math_table.cos(angles[ch].h_angle);
         } else {
-          y = -t * MathTables::instance().sin(-angles[ch].h_angle);
-          z = t * MathTables::instance().cos(-angles[ch].h_angle);
+          y = -t * math_table.sin(-angles[ch].h_angle);
+          z = t * math_table.cos(-angles[ch].h_angle);
         }
 
         // nps adjustment
@@ -242,15 +251,15 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
           int8_t(*robin_nps_adjustment)[kXYZSize];
           robin_nps_adjustment = nps_adjustment_;
 
-          int h_angle = angles[ch].h_angle + (kHRobinTableEffeHalfSize << kTableShift);
-          int h_index = h_angle >> kTableShift;
+          int h_angle_inno = angles[ch].h_angle + (kHRobinTableEffeHalfSize << kTableShift);
+          int h_index = h_angle_inno >> kTableShift;
 
           h_index = h_index & (kHTableSize - 1);
           if (h_index > kHTableSize - 2) {
             h_index = kHTableSize - 2;
           }
 
-          int h_offset = h_angle & kTableMask;
+          int h_offset = h_angle_inno & kTableMask;
           int h_offset2 = kTableStep - h_offset;
 
           double adj[3];
@@ -269,7 +278,8 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
 
 
         this->transformPoint(x, y, z);
-        typename T_PointCloud::PointT point;
+        this->point_cloud_->points.emplace_back();
+        auto &point = this->point_cloud_->points.back();
         setX(point, x);
         setY(point, y);
         setZ(point, z);
@@ -279,15 +289,14 @@ void RE2XParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, size_
         setIntensity(point, pt.refl);
         setRing(point, scan_id);
         setScanId(point, scan_id);
-        setScanIdx(point, block->header.scan_idx);
-        setFacet(point, block->header.facet);
+        setScanIdx(point, block_scan_idx);
+        setFacet(point, block_facet);
         setChannel(point, ch);
-        setInRoi(point, block->header.in_roi);
+        setInRoi(point, block_in_roi);
         setIs2ndReturn(point, pt.is_2nd_return);
         setMultiReturn(point, m);
-        setConfidenceLevel(point, pkt->confidence_level);
-        setTimestamp(point, block->header.ts_10us / 1e5 + current_ts_start_);
-        this->point_cloud_->points.emplace_back(point);
+        setConfidenceLevel(point, pkt_confidence_level);
+        setTimestamp(point, block_ts);
       }
     }
   }

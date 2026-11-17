@@ -246,7 +246,8 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
     v2_offset = sizeof(FKDataPacketV2) - sizeof(FKDataPacket);
   }
 
-  double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
+  const double current_ts_start_ = pkt->common.ts_start_us / 1e6f;
+  const uint16_t pkt_confidence_level = pkt->confidence_level;
 
   this->checkAndPublishFrame(packet);
 
@@ -269,6 +270,8 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
       break;
   }
 
+  const MathTables& math_table = MathTables::instance();
+
   // Falcon K
   const InnoBlock *block =
       reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(pkt) + sizeof(FKDataPacket) + v2_offset);
@@ -276,6 +279,11 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
        i++, block = reinterpret_cast<const InnoBlock *>(reinterpret_cast<const char *>(block) + unit_size)) {
     // get angles
     calculateAngles(block->header);
+    const double block_ts = block->header.ts_10us / 1e5 + current_ts_start_;
+    const uint16_t block_facet = block->header.facet;
+    const uint8_t block_in_roi = block->header.in_roi;
+    const uint16_t block_scan_id = block->header.scan_id;
+    const uint16_t block_scan_idx = block->header.scan_idx;
 
     for (uint32_t ch = 0; ch < FKChannelNumber; ch++) {
       for (uint32_t m = 0; m < return_number; m++) {
@@ -298,18 +306,18 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
         double distance = pt.radius * kMeterPerInnoDistanceUnit200;
         double t;
         if (angles[ch].v_angle >= 0) {
-          t = distance * MathTables::instance().cos(angles[ch].v_angle);
-          x = distance * MathTables::instance().sin(angles[ch].v_angle);
+          t = distance * math_table.cos(angles[ch].v_angle);
+          x = distance * math_table.sin(angles[ch].v_angle);
         } else {
-          t = distance * MathTables::instance().cos(-angles[ch].v_angle);
-          x = -distance * MathTables::instance().sin(-angles[ch].v_angle);
+          t = distance * math_table.cos(-angles[ch].v_angle);
+          x = -distance * math_table.sin(-angles[ch].v_angle);
         }
         if (angles[ch].h_angle >= 0) {
-          y = t * MathTables::instance().sin(angles[ch].h_angle);
-          z = t * MathTables::instance().cos(angles[ch].h_angle);
+          y = t * math_table.sin(angles[ch].h_angle);
+          z = t * math_table.cos(angles[ch].h_angle);
         } else {
-          y = -t * MathTables::instance().sin(-angles[ch].h_angle);
-          z = t * MathTables::instance().cos(-angles[ch].h_angle);
+          y = -t * math_table.sin(-angles[ch].h_angle);
+          z = t * math_table.cos(-angles[ch].h_angle);
         }
 
         // falcon nps adjustment
@@ -331,7 +339,8 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
         }
 
         this->transformPoint(x, y, z);
-        typename T_PointCloud::PointT point;
+        this->point_cloud_->points.emplace_back();
+        auto &point = this->point_cloud_->points.back();
         setX(point, x);
         setY(point, y);
         setZ(point, z);
@@ -339,23 +348,22 @@ void FalconKParser<T_PointCloud>::decodeInnoDataPacket(const uint8_t* packet, si
         setVAngle(point, v_angle);
         setRadius(point, distance);
         setIntensity(point, pt.refl);
-        setRing(point, block->header.scan_id);
-        setScanId(point, block->header.scan_id);
+        setRing(point, block_scan_id);
+        setScanId(point, block_scan_id);
         if (ring_id_table_inited_) {
-          uint16_t rid = ring_id_table_[pkt->scanner_direction][block->header.scan_id][ch];
+          uint16_t rid = ring_id_table_[pkt->scanner_direction][block_scan_id][ch];
           setRing(point, rid);
           setScanId(point, rid);
         }
-        setScanIdx(point, block->header.scan_idx);
-        setFacet(point, block->header.facet);
+        setScanIdx(point, block_scan_idx);
+        setFacet(point, block_facet);
         setChannel(point, ch);
-        setInRoi(point, block->header.in_roi);
+        setInRoi(point, block_in_roi);
         setElongation(point, pt.elongation);
         setIs2ndReturn(point, pt.is_2nd_return);
         setMultiReturn(point, m);
-        setConfidenceLevel(point, pkt->confidence_level);
-        setTimestamp(point, block->header.ts_10us / 1e5 + current_ts_start_);
-        this->point_cloud_->points.emplace_back(point);
+        setConfidenceLevel(point, pkt_confidence_level);
+        setTimestamp(point, block_ts);
       }
     }
   }
