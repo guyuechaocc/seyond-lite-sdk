@@ -1,4 +1,8 @@
 # CHANGELOG
+## [v1.0.18] (2026-12-3)
+### Changed
+- Support new RW1.4 lidar firmware with new packet format.
+
 ## [v1.0.17] (2026-11-17)
 ### Changed
 - Improve point cloud decode performance by caching `MathTables` and block header fields outside the point loop, and filling points in place via `emplace_back()`/`back()`.

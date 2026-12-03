@@ -80,6 +80,7 @@ enum LidarType {
   UNKNOWN_LIDAR = 0,
   FALCON_K,
   ROBIN_W_GENERIC,
+  ROBIN_W_1_4,
   ROBIN_E_LITE,
   ROBIN_E2X,
   ROBIN_E2,
@@ -244,6 +245,7 @@ inline bool isMessageItem(uint32_t item_type) {
 
 inline bool isCompactLidar(LidarType lidar_type) {
   return lidar_type == ROBIN_W_GENERIC ||
+         lidar_type == ROBIN_W_1_4 ||
          lidar_type == ROBIN_E_LITE ||
          lidar_type == ROBIN_E2X ||
          lidar_type == ROBIN_E2 ||
@@ -253,9 +255,10 @@ inline bool isCompactLidar(LidarType lidar_type) {
 inline LidarType itemToLidarType(uint32_t item_type) {
   if (item_type == INNO_ITEM_TYPE_SPHERE_POINTCLOUD) {
     return FALCON_K;
-  } else if (item_type == INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD ||
-             item_type == INNO_ROBINW_V1_4_ITEM_TYPE_COMPACT_POINTCLOUD) {
+  } else if (item_type == INNO_ROBINW_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return ROBIN_W_GENERIC;
+  } else if (item_type == INNO_ROBINW_V1_4_ITEM_TYPE_COMPACT_POINTCLOUD) {
+    return ROBIN_W_1_4;
   } else if (item_type == INNO_ROBINELITE_ITEM_TYPE_COMPACT_POINTCLOUD) {
     return ROBIN_E_LITE;
   } else if (item_type == INNO_ROBINE2X_ITEM_TYPE_COMPACT_POINTCLOUD) {
@@ -275,6 +278,8 @@ inline std::string lidarTypeToStr(LidarType lidar_type) {
       return "Falcon_K";
     case ROBIN_W_GENERIC:
       return "Robin_W";
+    case ROBIN_W_1_4:
+      return "Robin_W1.4";
     case ROBIN_E_LITE:
       return "Robin_E1X";
     case ROBIN_E2X:

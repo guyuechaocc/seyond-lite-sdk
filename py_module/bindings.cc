@@ -108,6 +108,7 @@ PYBIND11_MODULE(seyond_driver, m) {
         .value("UNKNOWN_LIDAR", seyond::LidarType::UNKNOWN_LIDAR)
         .value("FALCON_K", seyond::LidarType::FALCON_K)
         .value("ROBIN_W_GENERIC", seyond::LidarType::ROBIN_W_GENERIC)
+        .value("ROBIN_W_1_4", seyond::LidarType::ROBIN_W_1_4)
         .value("ROBIN_E_LITE", seyond::LidarType::ROBIN_E_LITE)
         .value("ROBIN_E2X", seyond::LidarType::ROBIN_E2X)
         .value("ROBIN_E2", seyond::LidarType::ROBIN_E2)

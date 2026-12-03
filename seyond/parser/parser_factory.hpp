@@ -39,6 +39,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <seyond/parser/parser.hpp>
 #include <seyond/parser/parser_FK.hpp>
 #include <seyond/parser/parser_RWG.hpp>
+#include <seyond/parser/parser_RW14.hpp>
 #include <seyond/parser/parser_RELT.hpp>
 #include <seyond/parser/parser_RE2X.hpp>
 #include <seyond/parser/parser_RE2.hpp>
@@ -57,6 +58,9 @@ class ParserFactory {
         break;
       case ROBIN_W_GENERIC:
         source_ptr = std::make_shared<RWGParser<T_PointCloud>>(param);
+        break;
+      case ROBIN_W_1_4:
+        source_ptr = std::make_shared<RW14Parser<T_PointCloud>>(param);
         break;
       case ROBIN_E_LITE:
         source_ptr = std::make_shared<RELTParser<T_PointCloud>>(param);
