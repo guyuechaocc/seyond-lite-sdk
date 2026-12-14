@@ -265,6 +265,12 @@ inline bool HttpClient::getLidarVersion(LidarVersion& lidar_version) {
         return false;
       }
     } else {
+      if (response.find("Inno Lidar Client") != std::string::npos) {
+        lidar_version.firmware_version = "-";
+        lidar_version.firmware_sequence = 0;
+        return true;
+      }
+
       if (extractValueFromResponse(response, "Firmware Version: ", "\n", tmp_str)) {
         lidar_version.firmware_version = tmp_str;
       } else {

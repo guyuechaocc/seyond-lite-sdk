@@ -1,5 +1,9 @@
 # CHANGELOG
-## [v1.0.18] (2026-12-3)
+## [v1.0.19] (2026-12-14)
+### Changed
+- Support Fake lidar.
+
+## [v1.0.18] (2026-12-03)
 ### Changed
 - Support new RW1.4 lidar firmware with new packet format.
 
